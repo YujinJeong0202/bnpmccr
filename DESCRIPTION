@@ -15,3 +15,5 @@ LinkingTo:
     RcppArmadillo
 Imports: 
     Rcpp
+URL: https://github.com/YujinJeong0202/bnpmccr
+BugReports: https://github.com/YujinJeong0202/bnpmccr/issues
