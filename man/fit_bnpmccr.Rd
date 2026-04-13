@@ -23,6 +23,8 @@ fit_bnpmccr(
   tau2 = 10,
   sdbeta1 = 0.1,
   initAlpha = 1e+10,
+  gaussian_variance_prior_eps = 0.001,
+  log_additional_param_prior_sd = 1000,
   ordinal_threshold_prior_sd = 1000,
   adapt_ordinal_cutpoint_proposals = TRUE,
   ordinal_cutpoint_adapt_batch = 50L,
@@ -33,6 +35,32 @@ fit_bnpmccr(
   ordinal_cutpoint_adapt_log_step = 0.05,
   ordinal_cutpoint_min_proposal_sd = 0.01,
   ordinal_cutpoint_max_proposal_sd = 2,
+  adapt_additional_params = TRUE,
+  additional_param_adapt_batch = 50L,
+  gamma_additional_proposal_sd_init = 0.2,
+  negbin_additional_proposal_sd_init = 0.05,
+  gamma_additional_target_accept = 0.35,
+  negbin_additional_target_accept = 0.35,
+  additional_param_accept_tol = 0.05,
+  additional_param_adapt_log_step = 0.1,
+  additional_param_min_proposal_sd = 0.01,
+  additional_param_max_proposal_sd = 2,
+  adapt_coefficient_proposals = TRUE,
+  coefficient_adapt_batch = 50L,
+  coefficient_adapt_delay = 300L,
+  coefficient_adapt_log_step = 0.05,
+  coefficient_proposal_var_min = 0.5,
+  coefficient_proposal_var_max = 10,
+  gamma_coefficient_proposal_var_init = 1.5,
+  binomial_coefficient_proposal_var_init = 1.4,
+  negbin_coefficient_proposal_var_init = 4,
+  gamma_coefficient_target_accept = 0.2,
+  gamma_coefficient_accept_tol = c(0.02, 0.05),
+  binomial_coefficient_target_accept = 0.07,
+  binomial_coefficient_accept_tol = c(0.03, 0.03),
+  negbin_coefficient_target_accept = 0.04,
+  negbin_coefficient_accept_tol = c(0.01, 0.03),
+  negbin_coefficient_proposal_var_reset = 2.5,
   omegaM = 0.1,
   omegaC = 0.1,
   verbose = interactive(),
@@ -79,24 +107,30 @@ including the linear term.}
 
 \item{initAlpha}{Prior variance for fixed effects.}
 
+\item{gaussian_variance_prior_eps}{Small positive hyperparameter \verb{\\epsilon}
+in the Gaussian marginal prior \verb{IG(\\epsilon, \\epsilon)}.}
+
+\item{log_additional_param_prior_sd}{Prior standard deviation for the normal
+prior on \verb{log(\\xi_k)} in gamma and negative-binomial marginals.}
+
 \item{ordinal_threshold_prior_sd}{Prior standard deviation for the normal
 prior on transformed ordinal threshold spacings.}
 
 \item{adapt_ordinal_cutpoint_proposals}{Logical; if \code{TRUE}, adapt the
-random-walk proposal standard deviation used in the ordinal cutpoint
-update during burn-in.}
+random-walk proposal standard deviation for ordinal cutpoint updates during
+burn-in.}
 
 \item{ordinal_cutpoint_adapt_batch}{Batch size used to compute observed
-acceptance rates for ordinal cutpoint adaptation.}
+acceptance rates for ordinal cutpoint proposal adaptation.}
 
-\item{ordinal_cutpoint_adapt_delay}{Number of initial iterations held at the
+\item{ordinal_cutpoint_adapt_delay}{Number of initial iterations kept at the
 initial ordinal cutpoint proposal scale before adaptation begins.}
 
 \item{ordinal_cutpoint_proposal_sd_init}{Initial random-walk proposal
-standard deviation for the transformed ordinal cutpoint spacings.}
+standard deviation for transformed ordinal cutpoint spacings.}
 
 \item{ordinal_cutpoint_target_accept}{Target acceptance rate used when
-adapting the ordinal cutpoint proposal during burn-in.}
+adapting ordinal cutpoint proposals during burn-in.}
 
 \item{ordinal_cutpoint_accept_tol}{Symmetric tolerance around the target
 acceptance rate before ordinal cutpoint adaptation is triggered.}
@@ -106,6 +140,72 @@ used when adapting the ordinal cutpoint proposal standard deviation.}
 
 \item{ordinal_cutpoint_min_proposal_sd, ordinal_cutpoint_max_proposal_sd}{Lower and upper bounds for the adaptive ordinal cutpoint proposal
 standard deviation.}
+
+\item{adapt_additional_params}{Logical; if \code{TRUE}, adapt the log-scale
+random-walk proposal standard deviations for gamma and negative-binomial
+additional parameters during burn-in. Binomial margins do not have a
+model-specific additional parameter \verb{\\xi_k} in the paper, so no
+additional-parameter proposal is used for them.}
+
+\item{additional_param_adapt_batch}{Batch size used to compute observed
+acceptance rates for additional-parameter proposal adaptation.}
+
+\item{gamma_additional_proposal_sd_init}{Initial log-scale random-walk
+proposal standard deviation for gamma shape parameters.}
+
+\item{negbin_additional_proposal_sd_init}{Initial log-scale random-walk
+proposal standard deviation for negative-binomial size parameters.
+Binomial margins do not have a separate additional parameter in the
+current model, so no analogous proposal adaptation is applied to them.}
+
+\item{gamma_additional_target_accept}{Target acceptance rate used when
+adapting gamma additional-parameter proposals during burn-in.}
+
+\item{negbin_additional_target_accept}{Target acceptance rate used when
+adapting negative-binomial additional-parameter proposals during burn-in.}
+
+\item{additional_param_accept_tol}{Symmetric tolerance around the target
+acceptance rate before proposal adaptation is triggered.}
+
+\item{additional_param_adapt_log_step}{Log-scale multiplicative step size
+used when adapting additional-parameter proposal standard deviations.}
+
+\item{additional_param_min_proposal_sd, additional_param_max_proposal_sd}{Lower and upper bounds for the adaptive proposal standard deviations.}
+
+\item{adapt_coefficient_proposals}{Logical; if \code{TRUE}, adapt the proposal
+variance parameter used in the Metropolis-Hastings coefficient updates for
+gamma, binomial, and negative-binomial marginals during burn-in.}
+
+\item{coefficient_adapt_batch}{Batch size used to compute observed
+acceptance rates for coefficient-proposal adaptation.}
+
+\item{coefficient_adapt_delay}{Number of initial MCMC iterations kept at the
+initial coefficient proposal variance before adaptation begins. If set to
+\code{300}, adaptation starts after iteration 300 and is still stopped at
+\code{burnin}.}
+
+\item{coefficient_adapt_log_step}{Log-scale multiplicative step size used
+when adapting the coefficient proposal variance parameter.}
+
+\item{coefficient_proposal_var_min, coefficient_proposal_var_max}{Lower and
+upper bounds for the adaptive coefficient proposal variance.}
+
+\item{gamma_coefficient_proposal_var_init, binomial_coefficient_proposal_var_init, }{negbin_coefficient_proposal_var_init Initial proposal variance values used
+in coefficient updates for gamma, binomial, and negative-binomial
+marginals, respectively.}
+
+\item{gamma_coefficient_target_accept, binomial_coefficient_target_accept, }{negbin_coefficient_target_accept Target acceptance rates for the
+burn-in-only coefficient-proposal adaptation by response family.}
+
+\item{gamma_coefficient_accept_tol, binomial_coefficient_accept_tol, }{negbin_coefficient_accept_tol Length-2 numeric vectors giving the lower
+and upper tolerances around the target acceptance rate. For example,
+\code{c(0.02, 0.05)} means adapt downward below \code{target - 0.02} and upward
+above \code{target + 0.05}.}
+
+\item{negbin_coefficient_proposal_var_reset}{Optional variance value applied
+once, at the end of the initial delay period, for negative-binomial
+coefficient proposals. The default \code{2.5} preserves the legacy reset; set
+this to \code{NULL} to disable it.}
 
 \item{omegaM, omegaC}{Knot-selection hyperparameters for the marginal and
 copula components.}

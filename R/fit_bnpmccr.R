@@ -1,8 +1,4 @@
 
-`%||%` <- function(x, y) {
-  if (is.null(x)) y else x
-}
-
 .bnpmccr_as_matrix <- function(x) {
   if (is.data.frame(x)) {
     x <- as.matrix(x)
@@ -28,6 +24,40 @@
   out
 }
 
+.bnpmccr_center_columns <- function(x) {
+  sweep(x, 2L, colMeans(x), FUN = "-")
+}
+
+.bnpmccr_stabilize_truncation_bounds <- function(lower, upper) {
+  replace_idx <- union(which(upper == lower), which(lower == Inf))
+  if (length(replace_idx) > 0L) {
+    lower[replace_idx] <- stats::qnorm(0.9999999999999)
+    upper[replace_idx] <- stats::qnorm(0.99999999999999)
+  }
+  list(lower = lower, upper = upper)
+}
+
+.bnpmccr_update_g_scales <- function(g, gamma_block, beta_block, varying_design_matrix, num_basis, p, response_index, n) {
+  varying_gamma <- gamma_block[(p + 1L):length(gamma_block)]
+  varying_beta <- beta_block[(p + 1L):length(beta_block)]
+
+  for (q in seq_len(p)) {
+    block_start <- (num_basis - 1L) * (q - 1L) + 1L
+    block_end <- (num_basis - 1L) * q
+    gamma_q <- varying_gamma[block_start:block_end]
+    beta_q <- varying_beta[block_start:block_end]
+    fitted_q <- varying_design_matrix[, block_start:block_end, drop = FALSE] %*% beta_q
+
+    g[(response_index - 1L) * p + q] <- 1 / stats::rgamma(
+      1,
+      shape = sum(gamma_q) / 2 + 0.5,
+      rate = as.numeric(crossprod(fitted_q)) / 2 + n / 2
+    )
+  }
+
+  g
+}
+
 .bnpmccr_rinvgamma <- function(n, shape, scale) {
   1 / stats::rgamma(n = n, shape = shape, rate = scale)
 }
@@ -43,6 +73,10 @@
   mvtnorm::dmvnorm(as.vector(x), mean = mean, sigma = sigma, log = TRUE)
 }
 
+.bnpmccr_log_scale_prior_ratio <- function(proposed_log_value, current_log_value, sd) {
+  stats::dnorm(proposed_log_value, mean = 0, sd = sd, log = TRUE) - proposed_log_value -
+    stats::dnorm(current_log_value, mean = 0, sd = sd, log = TRUE) + current_log_value
+}
 
 .bnpmccr_normal_prior_ratio <- function(proposed_value, current_value, sd) {
   sum(stats::dnorm(proposed_value, mean = 0, sd = sd, log = TRUE)) -
@@ -173,19 +207,23 @@
 #' @param tau2 Prior scale for PSBP spline coefficients.
 #' @param sdbeta1 Proposal scale for PSBP spline coefficients.
 #' @param initAlpha Prior variance for fixed effects.
+#' @param gaussian_variance_prior_eps Small positive hyperparameter `\epsilon`
+#'   in the Gaussian marginal prior `IG(\epsilon, \epsilon)`.
+#' @param log_additional_param_prior_sd Prior standard deviation for the normal
+#'   prior on `log(\xi_k)` in gamma and negative-binomial marginals.
 #' @param ordinal_threshold_prior_sd Prior standard deviation for the normal
 #'   prior on transformed ordinal threshold spacings.
 #' @param adapt_ordinal_cutpoint_proposals Logical; if `TRUE`, adapt the
-#'   random-walk proposal standard deviation used in the ordinal cutpoint
-#'   update during burn-in.
+#'   random-walk proposal standard deviation for ordinal cutpoint updates during
+#'   burn-in.
 #' @param ordinal_cutpoint_adapt_batch Batch size used to compute observed
-#'   acceptance rates for ordinal cutpoint adaptation.
-#' @param ordinal_cutpoint_adapt_delay Number of initial iterations held at the
+#'   acceptance rates for ordinal cutpoint proposal adaptation.
+#' @param ordinal_cutpoint_adapt_delay Number of initial iterations kept at the
 #'   initial ordinal cutpoint proposal scale before adaptation begins.
 #' @param ordinal_cutpoint_proposal_sd_init Initial random-walk proposal
-#'   standard deviation for the transformed ordinal cutpoint spacings.
+#'   standard deviation for transformed ordinal cutpoint spacings.
 #' @param ordinal_cutpoint_target_accept Target acceptance rate used when
-#'   adapting the ordinal cutpoint proposal during burn-in.
+#'   adapting ordinal cutpoint proposals during burn-in.
 #' @param ordinal_cutpoint_accept_tol Symmetric tolerance around the target
 #'   acceptance rate before ordinal cutpoint adaptation is triggered.
 #' @param ordinal_cutpoint_adapt_log_step Log-scale multiplicative step size
@@ -193,6 +231,58 @@
 #' @param ordinal_cutpoint_min_proposal_sd,ordinal_cutpoint_max_proposal_sd
 #'   Lower and upper bounds for the adaptive ordinal cutpoint proposal
 #'   standard deviation.
+#' @param adapt_additional_params Logical; if `TRUE`, adapt the log-scale
+#'   random-walk proposal standard deviations for gamma and negative-binomial
+#'   additional parameters during burn-in. Binomial margins do not have a
+#'   model-specific additional parameter `\xi_k` in the paper, so no
+#'   additional-parameter proposal is used for them.
+#' @param additional_param_adapt_batch Batch size used to compute observed
+#'   acceptance rates for additional-parameter proposal adaptation.
+#' @param gamma_additional_proposal_sd_init Initial log-scale random-walk
+#'   proposal standard deviation for gamma shape parameters.
+#' @param negbin_additional_proposal_sd_init Initial log-scale random-walk
+#'   proposal standard deviation for negative-binomial size parameters.
+#'   Binomial margins do not have a separate additional parameter in the
+#'   current model, so no analogous proposal adaptation is applied to them.
+#' @param gamma_additional_target_accept Target acceptance rate used when
+#'   adapting gamma additional-parameter proposals during burn-in.
+#' @param negbin_additional_target_accept Target acceptance rate used when
+#'   adapting negative-binomial additional-parameter proposals during burn-in.
+#' @param additional_param_accept_tol Symmetric tolerance around the target
+#'   acceptance rate before proposal adaptation is triggered.
+#' @param additional_param_adapt_log_step Log-scale multiplicative step size
+#'   used when adapting additional-parameter proposal standard deviations.
+#' @param additional_param_min_proposal_sd,additional_param_max_proposal_sd
+#'   Lower and upper bounds for the adaptive proposal standard deviations.
+#' @param adapt_coefficient_proposals Logical; if `TRUE`, adapt the proposal
+#'   variance parameter used in the Metropolis-Hastings coefficient updates for
+#'   gamma, binomial, and negative-binomial marginals during burn-in.
+#' @param coefficient_adapt_batch Batch size used to compute observed
+#'   acceptance rates for coefficient-proposal adaptation.
+#' @param coefficient_adapt_delay Number of initial MCMC iterations kept at the
+#'   initial coefficient proposal variance before adaptation begins. If set to
+#'   `300`, adaptation starts after iteration 300 and is still stopped at
+#'   `burnin`.
+#' @param coefficient_adapt_log_step Log-scale multiplicative step size used
+#'   when adapting the coefficient proposal variance parameter.
+#' @param coefficient_proposal_var_min,coefficient_proposal_var_max Lower and
+#'   upper bounds for the adaptive coefficient proposal variance.
+#' @param gamma_coefficient_proposal_var_init,binomial_coefficient_proposal_var_init,
+#'   negbin_coefficient_proposal_var_init Initial proposal variance values used
+#'   in coefficient updates for gamma, binomial, and negative-binomial
+#'   marginals, respectively.
+#' @param gamma_coefficient_target_accept,binomial_coefficient_target_accept,
+#'   negbin_coefficient_target_accept Target acceptance rates for the
+#'   burn-in-only coefficient-proposal adaptation by response family.
+#' @param gamma_coefficient_accept_tol,binomial_coefficient_accept_tol,
+#'   negbin_coefficient_accept_tol Length-2 numeric vectors giving the lower
+#'   and upper tolerances around the target acceptance rate. For example,
+#'   `c(0.02, 0.05)` means adapt downward below `target - 0.02` and upward
+#'   above `target + 0.05`.
+#' @param negbin_coefficient_proposal_var_reset Optional variance value applied
+#'   once, at the end of the initial delay period, for negative-binomial
+#'   coefficient proposals. The default `2.5` preserves the legacy reset; set
+#'   this to `NULL` to disable it.
 #' @param omegaM,omegaC Knot-selection hyperparameters for the marginal and
 #'   copula components.
 #' @param verbose Logical; print progress messages when `TRUE`.
@@ -213,7 +303,6 @@ fit_bnpmccr <- function(
     nTrial = NULL,
     negBinomParInit = NULL,
     AlphaInit = NULL,
-
     mean_alpha = 1,
     std = TRUE,
     num_basis,
@@ -222,6 +311,8 @@ fit_bnpmccr <- function(
     tau2 = 10,
     sdbeta1 = 0.1,
     initAlpha = 1e10,
+    gaussian_variance_prior_eps = 0.001,
+    log_additional_param_prior_sd = 1000,
     ordinal_threshold_prior_sd = 1000,
     adapt_ordinal_cutpoint_proposals = TRUE,
     ordinal_cutpoint_adapt_batch = 50L,
@@ -232,6 +323,32 @@ fit_bnpmccr <- function(
     ordinal_cutpoint_adapt_log_step = 0.05,
     ordinal_cutpoint_min_proposal_sd = 0.01,
     ordinal_cutpoint_max_proposal_sd = 2,
+    adapt_additional_params = TRUE,
+    additional_param_adapt_batch = 50L,
+    gamma_additional_proposal_sd_init = 0.2,
+    negbin_additional_proposal_sd_init = 0.05,
+    gamma_additional_target_accept = 0.35,
+    negbin_additional_target_accept = 0.35,
+    additional_param_accept_tol = 0.05,
+    additional_param_adapt_log_step = 0.1,
+    additional_param_min_proposal_sd = 0.01,
+    additional_param_max_proposal_sd = 2,
+    adapt_coefficient_proposals = TRUE,
+    coefficient_adapt_batch = 50L,
+    coefficient_adapt_delay = 300L,
+    coefficient_adapt_log_step = 0.05,
+    coefficient_proposal_var_min = 0.5,
+    coefficient_proposal_var_max = 10,
+    gamma_coefficient_proposal_var_init = 1.5,
+    binomial_coefficient_proposal_var_init = 1.4,
+    negbin_coefficient_proposal_var_init = 4,
+    gamma_coefficient_target_accept = 0.20,
+    gamma_coefficient_accept_tol = c(0.02, 0.05),
+    binomial_coefficient_target_accept = 0.07,
+    binomial_coefficient_accept_tol = c(0.03, 0.03),
+    negbin_coefficient_target_accept = 0.04,
+    negbin_coefficient_accept_tol = c(0.01, 0.03),
+    negbin_coefficient_proposal_var_reset = 2.5,
     omegaM = 0.1,
     omegaC = 0.1,
     verbose = interactive(),
@@ -241,16 +358,16 @@ fit_bnpmccr <- function(
 
   .bnpmccr_require_backend()
 
-  Y <- .bnpmccr_as_matrix(Y)
-  X <- as.numeric(covT)
-  X3 <- .bnpmccr_as_matrix(predX)
+  response_matrix <- .bnpmccr_as_matrix(Y)
+  varying_covariate <- as.numeric(covT)
+  predictor_matrix <- .bnpmccr_as_matrix(predX)
 
-  n <- nrow(Y)
-  m <- ncol(Y)
-  if (length(X) != n) {
+  n <- nrow(response_matrix)
+  m <- ncol(response_matrix)
+  if (length(varying_covariate) != n) {
     stop("`covT` must have length equal to nrow(Y).", call. = FALSE)
   }
-  if (nrow(X3) != n) {
+  if (nrow(predictor_matrix) != n) {
     stop("`predX` must have nrow equal to nrow(Y).", call. = FALSE)
   }
   if (length(responseType) != m) {
@@ -270,12 +387,23 @@ fit_bnpmccr <- function(
   if (burnin >= niter) {
     stop("`burnin` must be smaller than `niter`.", call. = FALSE)
   }
+  if (!is.numeric(progress_every) || length(progress_every) != 1L || !is.finite(progress_every) || progress_every <= 0) {
+    stop("`progress_every` must be a positive scalar.", call. = FALSE)
+  }
+  progress_every <- as.integer(progress_every)
+  if (!is.numeric(gaussian_variance_prior_eps) || length(gaussian_variance_prior_eps) != 1L ||
+      !is.finite(gaussian_variance_prior_eps) || gaussian_variance_prior_eps <= 0) {
+    stop("`gaussian_variance_prior_eps` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(log_additional_param_prior_sd) || length(log_additional_param_prior_sd) != 1L ||
+      !is.finite(log_additional_param_prior_sd) || log_additional_param_prior_sd <= 0) {
+    stop("`log_additional_param_prior_sd` must be a positive finite scalar.", call. = FALSE)
+  }
   if (!is.numeric(ordinal_threshold_prior_sd) || length(ordinal_threshold_prior_sd) != 1L ||
       !is.finite(ordinal_threshold_prior_sd) || ordinal_threshold_prior_sd <= 0) {
     stop("`ordinal_threshold_prior_sd` must be a positive finite scalar.", call. = FALSE)
   }
-  if (!is.logical(adapt_ordinal_cutpoint_proposals) || length(adapt_ordinal_cutpoint_proposals) != 1L ||
-      is.na(adapt_ordinal_cutpoint_proposals)) {
+  if (!is.logical(adapt_ordinal_cutpoint_proposals) || length(adapt_ordinal_cutpoint_proposals) != 1L || is.na(adapt_ordinal_cutpoint_proposals)) {
     stop("`adapt_ordinal_cutpoint_proposals` must be TRUE or FALSE.", call. = FALSE)
   }
   if (!is.numeric(ordinal_cutpoint_adapt_batch) || length(ordinal_cutpoint_adapt_batch) != 1L ||
@@ -315,9 +443,131 @@ fit_bnpmccr <- function(
   if (ordinal_cutpoint_min_proposal_sd >= ordinal_cutpoint_max_proposal_sd) {
     stop("`ordinal_cutpoint_min_proposal_sd` must be smaller than `ordinal_cutpoint_max_proposal_sd`.", call. = FALSE)
   }
+  if (!is.logical(adapt_additional_params) || length(adapt_additional_params) != 1L || is.na(adapt_additional_params)) {
+    stop("`adapt_additional_params` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.numeric(additional_param_adapt_batch) || length(additional_param_adapt_batch) != 1L ||
+      !is.finite(additional_param_adapt_batch) || additional_param_adapt_batch <= 0) {
+    stop("`additional_param_adapt_batch` must be a positive scalar.", call. = FALSE)
+  }
+  additional_param_adapt_batch <- as.integer(additional_param_adapt_batch)
+  if (!is.numeric(gamma_additional_proposal_sd_init) || length(gamma_additional_proposal_sd_init) != 1L ||
+      !is.finite(gamma_additional_proposal_sd_init) || gamma_additional_proposal_sd_init <= 0) {
+    stop("`gamma_additional_proposal_sd_init` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(negbin_additional_proposal_sd_init) || length(negbin_additional_proposal_sd_init) != 1L ||
+      !is.finite(negbin_additional_proposal_sd_init) || negbin_additional_proposal_sd_init <= 0) {
+    stop("`negbin_additional_proposal_sd_init` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(gamma_additional_target_accept) || length(gamma_additional_target_accept) != 1L ||
+      !is.finite(gamma_additional_target_accept) || gamma_additional_target_accept <= 0 || gamma_additional_target_accept >= 1) {
+    stop("`gamma_additional_target_accept` must be a scalar in (0, 1).", call. = FALSE)
+  }
+  if (!is.numeric(negbin_additional_target_accept) || length(negbin_additional_target_accept) != 1L ||
+      !is.finite(negbin_additional_target_accept) || negbin_additional_target_accept <= 0 || negbin_additional_target_accept >= 1) {
+    stop("`negbin_additional_target_accept` must be a scalar in (0, 1).", call. = FALSE)
+  }
+  if (!is.numeric(additional_param_accept_tol) || length(additional_param_accept_tol) != 1L ||
+      !is.finite(additional_param_accept_tol) || additional_param_accept_tol < 0) {
+    stop("`additional_param_accept_tol` must be a non-negative finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(additional_param_adapt_log_step) || length(additional_param_adapt_log_step) != 1L ||
+      !is.finite(additional_param_adapt_log_step) || additional_param_adapt_log_step <= 0) {
+    stop("`additional_param_adapt_log_step` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(additional_param_min_proposal_sd) || length(additional_param_min_proposal_sd) != 1L ||
+      !is.finite(additional_param_min_proposal_sd) || additional_param_min_proposal_sd <= 0) {
+    stop("`additional_param_min_proposal_sd` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(additional_param_max_proposal_sd) || length(additional_param_max_proposal_sd) != 1L ||
+      !is.finite(additional_param_max_proposal_sd) || additional_param_max_proposal_sd <= 0) {
+    stop("`additional_param_max_proposal_sd` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (additional_param_min_proposal_sd >= additional_param_max_proposal_sd) {
+    stop("`additional_param_min_proposal_sd` must be smaller than `additional_param_max_proposal_sd`.", call. = FALSE)
+  }
+  if (!is.logical(adapt_coefficient_proposals) || length(adapt_coefficient_proposals) != 1L || is.na(adapt_coefficient_proposals)) {
+    stop("`adapt_coefficient_proposals` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.numeric(coefficient_adapt_batch) || length(coefficient_adapt_batch) != 1L ||
+      !is.finite(coefficient_adapt_batch) || coefficient_adapt_batch <= 0) {
+    stop("`coefficient_adapt_batch` must be a positive scalar.", call. = FALSE)
+  }
+  coefficient_adapt_batch <- as.integer(coefficient_adapt_batch)
+  if (!is.numeric(coefficient_adapt_delay) || length(coefficient_adapt_delay) != 1L ||
+      !is.finite(coefficient_adapt_delay) || coefficient_adapt_delay < 0) {
+    stop("`coefficient_adapt_delay` must be a non-negative scalar.", call. = FALSE)
+  }
+  coefficient_adapt_delay <- as.integer(coefficient_adapt_delay)
+  if (!is.numeric(coefficient_adapt_log_step) || length(coefficient_adapt_log_step) != 1L ||
+      !is.finite(coefficient_adapt_log_step) || coefficient_adapt_log_step <= 0) {
+    stop("`coefficient_adapt_log_step` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(coefficient_proposal_var_min) || length(coefficient_proposal_var_min) != 1L ||
+      !is.finite(coefficient_proposal_var_min) || coefficient_proposal_var_min <= 0) {
+    stop("`coefficient_proposal_var_min` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(coefficient_proposal_var_max) || length(coefficient_proposal_var_max) != 1L ||
+      !is.finite(coefficient_proposal_var_max) || coefficient_proposal_var_max <= 0) {
+    stop("`coefficient_proposal_var_max` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (coefficient_proposal_var_min >= coefficient_proposal_var_max) {
+    stop("`coefficient_proposal_var_min` must be smaller than `coefficient_proposal_var_max`.", call. = FALSE)
+  }
+  if (!is.numeric(gamma_coefficient_proposal_var_init) || length(gamma_coefficient_proposal_var_init) != 1L ||
+      !is.finite(gamma_coefficient_proposal_var_init) || gamma_coefficient_proposal_var_init <= 0) {
+    stop("`gamma_coefficient_proposal_var_init` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(binomial_coefficient_proposal_var_init) || length(binomial_coefficient_proposal_var_init) != 1L ||
+      !is.finite(binomial_coefficient_proposal_var_init) || binomial_coefficient_proposal_var_init <= 0) {
+    stop("`binomial_coefficient_proposal_var_init` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(negbin_coefficient_proposal_var_init) || length(negbin_coefficient_proposal_var_init) != 1L ||
+      !is.finite(negbin_coefficient_proposal_var_init) || negbin_coefficient_proposal_var_init <= 0) {
+    stop("`negbin_coefficient_proposal_var_init` must be a positive finite scalar.", call. = FALSE)
+  }
+  if (!is.numeric(gamma_coefficient_target_accept) || length(gamma_coefficient_target_accept) != 1L ||
+      !is.finite(gamma_coefficient_target_accept) || gamma_coefficient_target_accept <= 0 || gamma_coefficient_target_accept >= 1) {
+    stop("`gamma_coefficient_target_accept` must be a scalar in (0, 1).", call. = FALSE)
+  }
+  if (!is.numeric(binomial_coefficient_target_accept) || length(binomial_coefficient_target_accept) != 1L ||
+      !is.finite(binomial_coefficient_target_accept) || binomial_coefficient_target_accept <= 0 || binomial_coefficient_target_accept >= 1) {
+    stop("`binomial_coefficient_target_accept` must be a scalar in (0, 1).", call. = FALSE)
+  }
+  if (!is.numeric(negbin_coefficient_target_accept) || length(negbin_coefficient_target_accept) != 1L ||
+      !is.finite(negbin_coefficient_target_accept) || negbin_coefficient_target_accept <= 0 || negbin_coefficient_target_accept >= 1) {
+    stop("`negbin_coefficient_target_accept` must be a scalar in (0, 1).", call. = FALSE)
+  }
+  validate_coefficient_tol <- function(x, arg_name) {
+    if (!is.numeric(x) || length(x) != 2L || any(!is.finite(x)) || any(x < 0)) {
+      stop(sprintf("`%s` must be a length-2 non-negative numeric vector.", arg_name), call. = FALSE)
+    }
+    unname(as.numeric(x))
+  }
+  gamma_coefficient_accept_tol <- validate_coefficient_tol(gamma_coefficient_accept_tol, "gamma_coefficient_accept_tol")
+  binomial_coefficient_accept_tol <- validate_coefficient_tol(binomial_coefficient_accept_tol, "binomial_coefficient_accept_tol")
+  negbin_coefficient_accept_tol <- validate_coefficient_tol(negbin_coefficient_accept_tol, "negbin_coefficient_accept_tol")
+  if (gamma_coefficient_target_accept - gamma_coefficient_accept_tol[1] <= 0 ||
+      gamma_coefficient_target_accept + gamma_coefficient_accept_tol[2] >= 1) {
+    stop("`gamma_coefficient_target_accept` and `gamma_coefficient_accept_tol` must define bounds inside (0, 1).", call. = FALSE)
+  }
+  if (binomial_coefficient_target_accept - binomial_coefficient_accept_tol[1] <= 0 ||
+      binomial_coefficient_target_accept + binomial_coefficient_accept_tol[2] >= 1) {
+    stop("`binomial_coefficient_target_accept` and `binomial_coefficient_accept_tol` must define bounds inside (0, 1).", call. = FALSE)
+  }
+  if (negbin_coefficient_target_accept - negbin_coefficient_accept_tol[1] <= 0 ||
+      negbin_coefficient_target_accept + negbin_coefficient_accept_tol[2] >= 1) {
+    stop("`negbin_coefficient_target_accept` and `negbin_coefficient_accept_tol` must define bounds inside (0, 1).", call. = FALSE)
+  }
+  if (!is.null(negbin_coefficient_proposal_var_reset) &&
+      (!is.numeric(negbin_coefficient_proposal_var_reset) || length(negbin_coefficient_proposal_var_reset) != 1L ||
+       !is.finite(negbin_coefficient_proposal_var_reset) || negbin_coefficient_proposal_var_reset <= 0)) {
+    stop("`negbin_coefficient_proposal_var_reset` must be NULL or a positive finite scalar.", call. = FALSE)
+  }
 
   log_prior <- .bnpmccr_log_prior
   rinvgamma <- .bnpmccr_rinvgamma
+  log_scale_prior_ratio <- .bnpmccr_log_scale_prior_ratio
   normal_prior_ratio <- .bnpmccr_normal_prior_ratio
   adapt_positive_tuning <- .bnpmccr_adapt_positive_tuning
   adapt_rw_proposal_sd <- .bnpmccr_adapt_rw_proposal_sd
@@ -326,86 +576,96 @@ fit_bnpmccr <- function(
     .bnpmccr_log_dmvnorm(x, mean, sigma)
   }
 
-  originalY <- Y
-  originalpredX <- X3
+  original_response_matrix <- response_matrix
+  original_predictor_matrix <- predictor_matrix
   if (std) {
-    X3 <- .bnpmccr_scale_nonbinary(X3)
+    predictor_matrix <- .bnpmccr_scale_nonbinary(predictor_matrix)
   }
-  negBinomPar <- negBinomParInit
-  H <- initH
-  Xmat <- cbind(`(Intercept)` = 1, X3)
-
-  blockPriorInv <- diag(1/initAlpha, ncol(Xmat))
-
-
-  ## Initial values for B, Gamma, Z, sigma
-  S <- niter
-  mC <- sum(responseType == "Gaussian")
-  p <- ncol(Xmat)
-
   if (std) {
-    for (k in seq_len(m)) {
-      if (responseType[k] == "Gaussian") {
-        Y[, k] <- as.numeric(scale(Y[, k]))
+    gaussian_idx <- which(responseType == "Gaussian")
+    if (length(gaussian_idx) > 0L) {
+      for (k in gaussian_idx) {
+        response_matrix[, k] <- as.numeric(stats::scale(response_matrix[, k]))
       }
     }
   }
 
-  ## for dependent DP
-  W_x <- matrix(NA, n, num_basis2) ## intercept
-  W_x[,(1:num_basis2)] <- NaturalCubicBasis(X,select_knots(X, num_basis2-2+1) )
-  ## centering
-  for(j in 1:ncol(W_x)){
-    W_x[,j] <- W_x[,j] - mean(W_x[,j])
-  }
-  #W_x <- (diag(1,n) - matrix(1/n,n,n))%*% W_x
-  ## for dependent DP
-  #W_x <- matrix(NA, n, num_basis2) ## intercept
-  #W_x[,1]<-X
-  #W_x[,(2:num_basis2)] <- splines::bs(X,df=3,select_knots(X, num_basis2-3) )[,-num_basis2]
+  Y <- response_matrix
+  X <- varying_covariate
+  X3 <- predictor_matrix
+  negBinomPar <- negBinomParInit
+  H <- initH
+  Xmat <- cbind(`(Intercept)` = 1, X3)
+  blockPriorInv <- diag(1 / initAlpha, ncol(Xmat))
 
-  #W <- matrix(NA, n, (num_basis-1)) ## w.o. intercept
-  Wx <- list()
-  Ww <- list()
-  #W[,(1:(num_basis-1))] <- NaturalCubicBasis(X,select_knots(X, num_basis) )
+  S <- niter
+  p <- ncol(Xmat)
+  mC <- sum(responseType == "Gaussian")
 
+  psbp_basis_matrix <- .bnpmccr_center_columns(
+    as.matrix(NaturalCubicBasis(X, select_knots(X, num_basis2 - 1L)))
+  )
+  marginal_basis_matrix <- .bnpmccr_center_columns(
+    as.matrix(NaturalCubicBasis(X, select_knots(X, num_basis - 2L)))
+  )
 
-  ##
-  for(j in 1:ncol(Xmat)){
-    Ww[[j]] <- matrix(NA, n, num_basis-1)
-    Ww[[j]][,(1:(num_basis-1))] <-  as.matrix( NaturalCubicBasis(X,select_knots(X, num_basis - 2) ))
-    for( i in 1:ncol(Ww[[j]]) ){
-      Ww[[j]][,i] <- Ww[[j]][,i] - mean(Ww[[j]][,i])
-    }
-    #Ww[[j]][,(1:(num_basis-1))] <- (diag(1,n) - matrix(1/n, n,n )) %*% Ww[[j]]
-  }
-
-
-
-  for(j in 1:ncol(Xmat)){
-    Wx[[j]] <- Xmat[,j]*Ww[[j]]
-  }
-
-  p2 <- ncol(W_x)
-
-  WXBmat <- c()
-
-  for(j in 1:ncol(Xmat)){WXBmat <- cbind(WXBmat, Wx[[j]] )} ## [X1()W1,..,Xp()Wp]
-
-  W <- WXBmat
-  ## projection
-  #orthX <- Xmat %*% solve( t(Xmat) %*% Xmat ) %*% t(Xmat)
-  #W <- (diag(1,n) - orthX ) %*% WXBmat
+  WXB_blocks <- lapply(seq_len(ncol(Xmat)), function(j) Xmat[, j] * marginal_basis_matrix)
+  W <- do.call(cbind, WXB_blocks)
+  p2 <- ncol(psbp_basis_matrix)
+  totalW <- cbind(Xmat, W)
 
   g <- rep(tau, p * m)
-  var_z <- matrix(1, n,m)
-  negind <- which(responseType=="negative binomial")
+  negind <- which(responseType == "negative binomial")
   gamind <- which(responseType == "gamma")
   binomind <- which(responseType == "binomial")
-  var_z[,negind] <- rep(4,n)
-  var_z[,binomind] <- rep(1.4,n)
-  var_z[,gamind] <- rep(1.5,n)
-  accRatiok <- numeric(m)
+  coefficient_proposal_var <- rep(1, m)
+  if (length(negind) > 0L) {
+    coefficient_proposal_var[negind] <- negbin_coefficient_proposal_var_init
+  }
+  if (length(binomind) > 0L) {
+    coefficient_proposal_var[binomind] <- binomial_coefficient_proposal_var_init
+  }
+  if (length(gamind) > 0L) {
+    coefficient_proposal_var[gamind] <- gamma_coefficient_proposal_var_init
+  }
+  if (!is.null(negbin_coefficient_proposal_var_reset) && coefficient_adapt_delay == 0L && length(negind) > 0L) {
+    coefficient_proposal_var[negind] <- negbin_coefficient_proposal_var_reset
+  }
+  var_z <- matrix(rep(coefficient_proposal_var, each = n), nrow = n, ncol = m)
+  coefficient_accept_batch <- numeric(m)
+  coefficient_accept_total <- numeric(m)
+  coefficient_proposal_total <- numeric(m)
+  coefficient_target_accept <- rep(NA_real_, m)
+  coefficient_accept_tol_lower <- rep(NA_real_, m)
+  coefficient_accept_tol_upper <- rep(NA_real_, m)
+  if (length(gamind) > 0L) {
+    coefficient_target_accept[gamind] <- gamma_coefficient_target_accept
+    coefficient_accept_tol_lower[gamind] <- gamma_coefficient_accept_tol[1]
+    coefficient_accept_tol_upper[gamind] <- gamma_coefficient_accept_tol[2]
+  }
+  if (length(binomind) > 0L) {
+    coefficient_target_accept[binomind] <- binomial_coefficient_target_accept
+    coefficient_accept_tol_lower[binomind] <- binomial_coefficient_accept_tol[1]
+    coefficient_accept_tol_upper[binomind] <- binomial_coefficient_accept_tol[2]
+  }
+  if (length(negind) > 0L) {
+    coefficient_target_accept[negind] <- negbin_coefficient_target_accept
+    coefficient_accept_tol_lower[negind] <- negbin_coefficient_accept_tol[1]
+    coefficient_accept_tol_upper[negind] <- negbin_coefficient_accept_tol[2]
+  }
+  additional_param_accept_count <- numeric(m)
+  additional_param_accept_total <- numeric(m)
+  additional_param_proposal_total <- numeric(m)
+  additional_param_proposal_sd <- rep(NA_real_, m)
+  additional_param_target_accept <- rep(NA_real_, m)
+  if (length(gamind) > 0L) {
+    additional_param_proposal_sd[gamind] <- gamma_additional_proposal_sd_init
+    additional_param_target_accept[gamind] <- gamma_additional_target_accept
+  }
+  if (length(negind) > 0L) {
+    additional_param_proposal_sd[negind] <- negbin_additional_proposal_sd_init
+    additional_param_target_accept[negind] <- negbin_additional_target_accept
+  }
   ordind <- which(responseType == "ordinal")
   ordinal_cutpoint_accept_batch <- numeric(m)
   ordinal_cutpoint_accept_total <- numeric(m)
@@ -447,142 +707,64 @@ fit_bnpmccr <- function(
     stop("`nTrial` must have length equal to the number of binomial margins.", call. = FALSE)
   }
 
-  #den_seq <- expand.grid(seq(0.0001,0.9999,length=20),seq(0.0001,0.9999,length=20))# nx by 2
-  #den_seq <- as.matrix(den_seq)
 
 
   posterior_samples <- list()
   posterior_samples$beta <- matrix(NA, S, (ncol(W) + ncol(Xmat))*m )
   posterior_samples$beta_x <- matrix(NA, S, p2*H)
-  posterior_samples$gamma <- matrix(NA, S, (ncol(W) + ncol(Xmat))*m ) # 1,1,1,1,,,0,1,0,...
-  #posterior_samples$gamma2 <- matrix(NA, S, p2*H)
-  #posterior_samples$f <- matrix(NA, S , n*m)
-  #posterior_samples$beta_x2 <- matrix(NA, S, pFixed2*m)
-  #posterior_samples$f2 <- matrix(NA, S , n*m*(ncol(X3)+1))
-  #posterior_samples$f3 <- matrix(NA,S,n*m)
-  #posterior_samples$fx <- matrix(NA, S, n*H)
+  posterior_samples$gamma <- matrix(NA, S, (ncol(W) + ncol(Xmat))*m )
   posterior_samples$g <- matrix(0, S, p*m )
   posterior_samples$g_h <- matrix(0, S, H)
-  # posterior_samples$zcurr <- matrix(NA, S, n*m)
-  #posterior_samples$PI <- matrix(NA, S, n*H)
-  #posterior_samples$proposed_beta <- matrix(NA, S, n)
-  #posterior_samples$proposed_beta2 <- matrix(NA, S, n)
-  #posterior_samples$Rh <- matrix(NA, S, n)
   posterior_samples$numPI <- matrix(NA, S, H)
-  #posterior_samples$Rcurr <- matrix(NA,S, m*m)
   posterior_samples$d <- matrix(NA, S, m)
-  #posterior_samples$proposed_sigma <-rep(NA,S)
-  #posterior_samples$MU_X <- rep(NA, S)
   posterior_samples$alpha_h <- matrix(NA, S, H)
   posterior_samples$neg <- matrix(NA, S, length(negBinomPar))
-  #posterior_samples$Zindex <- matrix(NA, S, n)
   Rsave <- list()
   cutpointsave <- list()
   negparsave <- list()
   gammaparsave <- list()
-  SS <-0
   gh <- rep(tau2, H)
   dpropormat <- matrix(1,n,m)
-  #estimated_density <- matrix(NA, S, nrow(den_seq))
 
-  ############################  Initial values for each parameter
-  ## gamma
 
-  ## gamma
 
-  Gammacurr <- c(rep(1,ncol(Xmat)),rbinom( ncol(W), 1, 0.1)  )## intercept + basis mat
+  gamma_current <- c(rep(1,ncol(Xmat)),rbinom( ncol(W), 1, 0.1)  )
   for(j in 1:ncol(Xmat)){
-    Gammacurr[(ncol(Xmat) + 1 + (num_basis-1)*(j-1))] <- 1
-  } ## t 부분 항상 1이 되게
-
-  Gammacurr <- rep( Gammacurr , m)
-
-  ##
-
-  Gammacurr_x <- rbinom(p2*H,1,0.1) ###########################################3333
-  ind <- rep(NA, H )
-  if(H == 1){
-    for(kk in c(0))
-    {
-      ind[(kk  + 1) : (kk + 1)] <- 1 + (kk * (p2-1) + kk *1)
-    }
-  }else{
-    for(kk in c(0, 1 : (H - 1)))
-    {
-      ind[(kk  + 1) : (kk + 1)] <- 1 + (kk * (p2-1) + kk *1)
-    }
-  }
-  Gammacurr_x[ind] <- 1
-
-  ## beta
-  BCurr<-rep(0,(ncol(Xmat) + ncol(W))*m )
-  BCurr[which(Gammacurr!= 0)] <- rnorm(length(which(Gammacurr != 0)), 0, 0.01)
-
-  #aCurr <- rep(0,m) ## m by 1 vector
-  #Bcurrw <- rep(0, p1*m)
-  #for(k in 1:m){
-  #  Bcurrw[((k-1)*p1+1):(k*p1)] <- BCurr[((k-1)*(p1*(ncol(X3)+1)+1) + 1):((k-1)*(p1*(ncol(X3)+1)+1) + p1 )]
-  #}
-  WB <- matrix(NA, n, m)
-  #aj <- matrix(NA, n, m)
-
-  totalW <- cbind(Xmat, W)
-
-  for(k in 1:m){
-    WB[,k] <- totalW %*% BCurr[((k-1)*(p + ncol(W)) + 1):(k*(p + ncol(W)))]
+    gamma_current[(ncol(Xmat) + 1 + (num_basis-1)*(j-1))] <- 1
   }
 
-  #  for(k in 1:m){
-  #    ind<-1:m
-  ## NAInd <- NA_Y[[k]]  ## ?
-  #    start <- (k - 1) * (ncol(Xmat) + ncol(W)) + 1
-  #    end <- k * (ncol(Xmat) + ncol(W ))
+  gamma_current <- rep( gamma_current , m)
 
-  #    if(responseType[k] == "binomial"){
 
-  #      initW <- totalW[,which(Gammacurr[start:end]==1)]
-  #      lm1 <- lm(Y[,k] ~ 0 +initW)
-  #      BCurr[which(Gammacurr[start:end]!= 0)]<-  lm1$coefficients
-  #    }
-  #  }
+  psbp_gamma_current <- rbinom(p2 * H, 1, 0.1)
+  psbp_gamma_current[1L + (seq_len(H) - 1L) * p2] <- 1L
 
-  #XTX <- (t(Xmat) %*% Xmat)
+  beta_current <- rep(0, (ncol(Xmat) + ncol(W)) * m)
+  beta_current[gamma_current != 0] <- rnorm(sum(gamma_current != 0), 0, 0.01)
 
-  #for(k in 1:m){
-  #  aj[,k] <- J * BCurr[k]
-  #}
+  linear_predictor_current <- totalW %*% matrix(
+    beta_current,
+    nrow = ncol(totalW),
+    ncol = m
+  )
 
-  ## beta_x
-  BCurr_x<-rep(0,p2*H)
-  BCurr_x[which(Gammacurr_x!= 0)] <- rnorm(length(which(Gammacurr_x != 0)), 0 , sdbeta1)
-  #BCurr_x[1] <- rnorm(1, 0.3, 0.01)
-  BMat_x <- matrix(BCurr_x, nrow= H, ncol= p2, byrow = TRUE)
-  WB_x <- matrix(NA, n, H)
-
-  for (i in 1 : n)
-  {
-    for(h in 1 : H)
-    {
-      WB_x[i, h] <- sum(W_x[i, ] * BMat_x[h, ])
-    }
-  }
+  psbp_beta_current <- rep(0, p2 * H)
+  psbp_beta_current[psbp_gamma_current != 0] <- rnorm(sum(psbp_gamma_current != 0), 0, sdbeta1)
+  psbp_beta_matrix <- matrix(psbp_beta_current, nrow = H, ncol = p2, byrow = TRUE)
+  psbp_linear_predictor <- psbp_basis_matrix %*% t(psbp_beta_matrix)
 
   acceptratio <- rep(0, m)
 
-  #BCurrfixed <- rnorm(pFixed2*m, 0, 0.01)
 
-  ## H number of Rs
   D <- list()
   RCurr <- list()
   invRCurr <- list()
   invSigma <- list()
   Sigma <- list()
   Wmat <- list()
-  #d<-list()
 
   for( h in 1:H ){
-    D[[h]] <- diag(rep(1,m)) # Initial value
-    #d[[h]] <- diag(D[[h]])
+    D[[h]] <- diag(rep(1,m))
     RCurr[[h]] <- diag(rep(1,m))
     invRCurr[[h]] <- solve(RCurr[[h]])
     invSigma[[h]] <- diag(1/ diag(D[[h]])) %*% invRCurr[[h]] %*% diag(1/ diag(D[[h]]))
@@ -591,8 +773,6 @@ fit_bnpmccr <- function(
 
   d<-rep(1,m)
   d2 <- rep(1,m)
-  #which(Gammacurr!=0)
-  ### Initial value for cut point
   cutPoint <- list()
   nCat<- NULL
 
@@ -622,93 +802,60 @@ fit_bnpmccr <- function(
   }
 
 
-  ########## Initial values Z ##########
-  ZCurr <- matrix(0, n, m)
+  latent_z <- matrix(0, n, m)
   if (mC > 0)
   {
-    ZCurr[, which(responseType == "Gaussian")] <- Y[, which(responseType == "Gaussian")] - WB[, which(responseType == "Gaussian")]
-    ZCurr[, which(responseType == "Gaussian")] <- ZCurr[, which(responseType == "Gaussian")]/sqrt(d[which(responseType == "Gaussian")])
+    latent_z[, which(responseType == "Gaussian")] <- Y[, which(responseType == "Gaussian")] - linear_predictor_current[, which(responseType == "Gaussian")]
+    latent_z[, which(responseType == "Gaussian")] <- latent_z[, which(responseType == "Gaussian")]/sqrt(d[which(responseType == "Gaussian")])
   }
 
-  mu <- sigma <- TU <- TL <- matrix(NA, n, m)
+  TU <- TL <- matrix(NA, n, m)
   TUProp <- TLProp <- rep(NA, n)
-  #XB <- matrix(NA, n, m)
-  #for(k in 1:m){
-  #  XB[,k] <- X2 %*% BCurrfixed[(pFixed2*(k-1)+1):(pFixed2*k)]
-  #}
 
-  ZTilde <- ZCurr + WB
+  latent_linear_predictor <- latent_z + linear_predictor_current
+  z_star <- matrix(NA_real_, n, max(H - 1L, 0L))
 
-  Z_star <- matrix(NA, n, H-1)
-  ## Indicator variable
-  #Z_ind <- sample(1:H, n, replace = TRUE, prob=rep(1/H,H)) ## Initial value
-  Z_ind <- rep(1,n)
-  copula_prob <- matrix(0, n, H)
-  copula_prob[1,] <- c(1,rep(0,H-1))
-  #pi_prob <- rep(1/H, H)
+  component_membership <- rep(1,n)
   num_pi <- rep(0, H)
   num_pi2 <- rep(0,H)
-  Rh <- rep(1, n)
-  #alpha_h <- rep(-0.5, H)
   alpha_h <- rnorm(H, mean_alpha, 0.1)
-  #dh<-rep(1,n)
-  #d2 <- rep(NA,n)
 
 
   dpropor <- matrix(1,n,m)
-  batch <- 50
-  delRate <- 0.05
-  #######################################################
-  ##
-  ##     starting MCMC
-  ##
-  #######################################################
 
   for(s in 1: S){
     countbinom = countnegbinom = countgamma= 0
 
 
-    ## update parameters of marginals
     for(k in 1:m){
-      ind<-1:m
-      ## NAInd <- NA_Y[[k]]  ## ?
       start <- (k - 1) * (ncol(Xmat) + ncol(W)) + 1
       end <- k * (ncol(Xmat) + ncol(W ))
-      gammaind <- which(Gammacurr[start : end] > 0)
+      gammaind <- which(gamma_current[start : end] > 0)
 
       if(responseType[k]=="Gaussian"||responseType[k]=="binary"||responseType[k]=="ordinal" ){
 
-        ## Rh
-        Rh <- compute_Rh(invRCurr, Z_ind, k)
+        Rh <- compute_Rh(invRCurr, component_membership, k)
 
-        ## zeta
-        zeta <- compute_zeta(ZCurr, invRCurr, Z_ind, k)
+        zeta <- compute_zeta(latent_z, invRCurr, component_membership, k)
 
-        # sample gamma
-        #totalW <- cbind(Xmat, W)
-        # W 만 basis selection하면 됨
-        Gammacurr  <- sampleGammaCpp2(Gammacurr, totalW, Xmat, W, blockPriorInv,
-                                      d, Y, ZTilde, responseType, g,
-                                      num_basis, p, k, start-1, end-1, omegaM, Rh, zeta)
+        gamma_current  <- sampleGammaCpp2(gamma_current, totalW, Xmat, W, blockPriorInv,
+                                          d, Y, latent_linear_predictor, responseType, g,
+                                          num_basis, p, k, start-1, end-1, omegaM, Rh, zeta)
 
-        gammaind <- which(Gammacurr[start : end] > 0)
+        gammaind <- which(gamma_current[start : end] > 0)
         Wgamma <- totalW[,gammaind]
 
       }else{
-        ## binomial, negative binomial, gamma
-        # propose gamma
 
         newGamma <- rep(NA, end-start + 1)
         newGamma[1:p] <- rep(1,p)
-        ## intercept, t part는 항상 포함
         ind1 <- 1
         ind2 <- p*num_basis
-        subGamma <- Gammacurr[start:end]
+        subGamma <- gamma_current[start:end]
         subGammaprop <- rep(0, end-start + 1 )
         subGammaprop[1:p] <- rep(1,p)
 
-        ## t term is always included
-        lengthGamma <-  end-start + 1 - p*2 ## t part 제외
+        lengthGamma <-  end-start + 1 - p*2
         subGamma2 <- rep(NA, lengthGamma)
 
         l<- 1
@@ -721,17 +868,12 @@ fit_bnpmccr <- function(
         propj <- sample(1:lengthGamma, 1 )
         propj_value <- sample(c(0,1),1,0.5)
         subGamma2[propj] <- propj_value
-        ##loggammapropratio <- gammaprop[[2]]
 
-        #loggammapropratio <- loggammapropratio + subloggammapropratio
         l <- 1
-        ##gammaprop1 <- rep(0, (lengthGamma))
-        ##gammaprop1[gammaprop[[1]]] = 1
         gammaprop1 <- subGamma2
 
         for(q in (ind1+p):ind2){
           if( (q-p) %% (num_basis-1) != 1 ){
-            #subGamma2[l] <- subGamma[q - p- start + 1]
             subGammaprop[q] <- gammaprop1[l]
             l <- l+1
           }else{
@@ -740,56 +882,48 @@ fit_bnpmccr <- function(
         }
 
 
-        # gammaprop[[1]] <- c(1, gammaprop[[1]] + 1)
 
         logpriorgamma <- log_prior(omegaM,  M = lengthGamma , num_knots= sum(gammaprop1) ) -
-          log_prior(omegaM, M = lengthGamma, num_knots = sum( Gammacurr[start:end]) - 2*p  )
+          log_prior(omegaM, M = lengthGamma, num_knots = sum( gamma_current[start:end]) - 2*p  )
 
-        #logpriorgamma <- logpriorgamma + sublogpriorgamma
 
         newGamma <- subGammaprop
 
 
-        gammaind <- which(Gammacurr[start : end] > 0)
+        gammaind <- which(gamma_current[start : end] > 0)
         gammastar <- which(newGamma > 0)
 
-        # Gammacurr의 X 및 betacurr
         if(length(gammaind)>0){
 
           Wgamma <- totalW[,gammaind]
-          B_k <- BCurr[start:end]
+          B_k <- beta_current[start:end]
           B_kgamma <- B_k[gammaind]
           WBgamma <- Wgamma %*% as.matrix(B_kgamma)
 
         } else {
           Wgamma <- matrix(0, nrow = n, ncol = 0)
-          B_k <- BCurr[start:end]
+          B_k <- beta_current[start:end]
           B_kgamma <- numeric(0L)
           WBgamma <- rep(0, n)
         }
 
-        ## proposed된 gamma의 X
         Wgammastar <- totalW[,gammastar]
       }
 
 
 
 
-      ## Rh
-      Rh <- compute_Rh(invRCurr, Z_ind, k)
+      Rh <- compute_Rh(invRCurr, component_membership, k)
 
+      if (responseType[k] %in% c("gamma", "binomial", "negative binomial")) {
+        var_z[, k] <- coefficient_proposal_var[k]
+      }
 
-      #####################
-      ##  propose beta
-      #####################
-
-      #posterior_samples$Rh[s,]<-Rh
-      #dpropormat <- matrix(1, n, m)
       dpropormat[,which(responseType=="gamma")] <- dpropor[,which(responseType == "gamma")]
       if(responseType[k] %in% c("Gaussian", "binary", "ordinal")){
 
-        coef_results <- updateCoefficients2(k-1,as.character(responseType[k]), d, ZCurr, WB,
-                                            invRCurr, Z_ind, Gammacurr, start-1, end-1,
+        coef_results <- updateCoefficients2(k-1,as.character(responseType[k]), d, latent_z, linear_predictor_current,
+                                            invRCurr, component_membership, gamma_current, start-1, end-1,
                                             totalW, Xmat, p, num_basis, g,
                                             blockPriorInv, Rh, Y, var_z, W, rep(0,n),
                                             matrix(0, n, 2), countgamma,  gammaAlpha,
@@ -797,14 +931,13 @@ fit_bnpmccr <- function(
                                             countbinom, nTrial, RCurr, dpropormat, s)
 
         Bprop <- coef_results[[1]]
-        ZTilde[,k] <- coef_results[[2]]
+        latent_linear_predictor[,k] <- coef_results[[2]]
 
 
       }else if(responseType[k] %in% c("binomial", "negative binomial")){
-        #  Rcpp::sourceCpp("C:/rcpp_project/update_coeff_mod.cpp")
 
-        coef_results <- updateCoefficients2(k-1, as.character(responseType[k]), d, ZCurr, WB,
-                                            invRCurr, Z_ind, Gammacurr, start-1, end-1,
+        coef_results <- updateCoefficients2(k-1, as.character(responseType[k]), d, latent_z, linear_predictor_current,
+                                            invRCurr, component_membership, gamma_current, start-1, end-1,
                                             totalW, Xmat, p, num_basis, g,
                                             blockPriorInv, Rh, Y, var_z, W, newGamma,
                                             Wgammastar, countgamma, gammaAlpha,
@@ -818,8 +951,7 @@ fit_bnpmccr <- function(
         muprop <- coef_results[[5]]
         inv_V <- coef_results[[6]]
         inv_bdiagmat <- coef_results[[7]]
-        ZTilde[,k] <- coef_results[[8]]
-        #    var_z <- coef_results[[9]]
+        latent_linear_predictor[,k] <- coef_results[[8]]
         ZTilde_new <- coef_results[[11]]
         countnegbinom <- coef_results[[12]]
         negBinomPar <- coef_results[[13]]
@@ -829,11 +961,9 @@ fit_bnpmccr <- function(
         TUProp <- coef_results[[17]]
 
       }else{
-        ## gamma
-        #Rcpp::sourceCpp("C:/rcpp_project/update_coeff_mod.cpp")
 
-        coef_results <- updateCoefficients2(k-1, as.character(responseType[k]), d, ZCurr, WB,
-                                            invRCurr, Z_ind, Gammacurr, start-1, end-1,
+        coef_results <- updateCoefficients2(k-1, as.character(responseType[k]), d, latent_z, linear_predictor_current,
+                                            invRCurr, component_membership, gamma_current, start-1, end-1,
                                             totalW, Xmat, p, num_basis, g,
                                             blockPriorInv, Rh, Y, var_z, W, newGamma,
                                             Wgammastar, countgamma, gammaAlpha,
@@ -846,146 +976,127 @@ fit_bnpmccr <- function(
         muprop <- coef_results[[5]]
         inv_V <- coef_results[[6]]
         inv_bdiagmat <- coef_results[[7]]
-        ZTilde[,k] <- coef_results[[8]]
-        # var_z <- coef_results[[9]]
+        latent_linear_predictor[,k] <- coef_results[[8]]
         countgamma <- coef_results[[10]]
         ZTilde_new <- coef_results[[11]]
 
       }
 
 
-      ## XB prop계산
       if(responseType[k] %in% c("Gaussian", "binary","ordinal")){
         if (length(gammaind) > 0)
         {
-          WBprop<-(as.matrix(totalW[, gammaind]) %*% (Bprop) )[, 1]
+          linear_predictor_proposed<-(as.matrix(totalW[, gammaind]) %*% (Bprop) )[, 1]
         }else {
-          WBprop <- rep(0,n)
+          linear_predictor_proposed <- rep(0,n)
         }
-      }else{ ## binomial, negative binomial
+      }else{
 
-        WBprop<-(as.matrix(totalW[,gammastar]) %*% (Bprop) )[, 1]
+        linear_predictor_proposed<-(as.matrix(totalW[,gammastar]) %*% (Bprop) )[, 1]
 
 
       }
 
 
-      #if(k==1){
-      #  posterior_samples$proposed_beta[s,] <- WBprop +alphaProp
-      #}else if(k==2){
-      #  posterior_samples$proposed_beta2[s,] <- WBprop +alphaProp
-      #}
 
 
 
-      ##update beta and gamma
-      #Gammaprop<-rep(0,length(Gammacurr))
-      ##if(responseType[k]=="binomial" || responseType[k]=="negative binomial"){
-      ##  gammaprop[setone]<-1
-      ##  gammaprop[setzero]<-0
-      ##}
-      ##
 
 
-      if(responseType[k]=="Gaussian"){ ## response type
+      if(responseType[k]=="Gaussian"){
         if(length(gammaind)>0){
-          setone <-  (start-1) + which(Gammacurr[start:end]>0)
-          BCurr[setone]<-Bprop
+          setone <-  (start-1) + which(gamma_current[start:end]>0)
+          beta_current[setone]<-Bprop
         }
-        setzero <- (start -1) + which(Gammacurr[start:end]==0)
-        BCurr[setzero]<-0
-        WBgamma <- WBprop
-        WB[,k] <- WBgamma
+        setzero <- (start -1) + which(gamma_current[start:end]==0)
+        beta_current[setzero]<-0
+        WBgamma <- linear_predictor_proposed
+        linear_predictor_current[,k] <- WBgamma
 
-        ZCurr[,k] <- (Y[,k] - WBgamma)/d[k]
-        #for(i in 1:n){
-        ##NA 있는 경우....
-        #  ZCurr[i,k] <- (Y[i,k]-WBgamma[i] -aj[i,k])/d[k]
-        #}
-        ## basis부분만..
+        latent_z[,k] <- (Y[,k] - WBgamma)/d[k]
 
 
-        ## update gk
-        for( q in 1:p ){
-          Gammaw <- Gammacurr[(start+ (ncol(Xmat))):end]
-          ind1 <- ((num_basis-1)*(q-1)+1)
-          ind2 <- ((num_basis-1)*q)
-          Gammaw <- Gammaw[ind1:ind2]
-          Betaw <- BCurr[(start+ (ncol(Xmat))):end]
-          Betaw <- Betaw[ind1:ind2]
-          sumgam <- sum(Gammaw)
-          WB1 <- W[, ind1:ind2] %*% Betaw
-
-          g[ (k-1)*p + q] <- 1/rgamma(1, sumgam/2+0.5, t(WB1) %*% WB1/2+n/2)
-
-        }
+        g <- .bnpmccr_update_g_scales(
+          g = g,
+          gamma_block = gamma_current[start:end],
+          beta_block = beta_current[start:end],
+          varying_design_matrix = W,
+          num_basis = num_basis,
+          p = p,
+          response_index = k,
+          n = n
+        )
 
 
-        ## update variance parameter of normal
         SS <- 0
-        ## zeta
-        zeta2 <- compute_zeta(ZCurr, invRCurr, Z_ind, k)
+        zeta2 <- compute_zeta(latent_z, invRCurr, component_membership, k)
 
-        ## propose sigma
-        SS <- t(Y[,k] - WB[,k]) %*% (Rh*Y[,k] - Rh*(WB[,k]))# + 2*t(ZTilde[,k] - WB[,k]) %*% zeta2
-        SS_prop <-  t(Y[,k] - WB[,k] ) %*% (Y[,k] - WB[,k] )
-        ##d2_prop <- rnorm(1, d2[k], sd=0.05)
-        d2_prop <- rinvgamma(1, (n+0.01)/2, (SS_prop+0.01)/2 )
+        SS <- t(Y[,k] - linear_predictor_current[,k]) %*% (Rh*Y[,k] - Rh*(linear_predictor_current[,k]))
+        SS_prop <-  t(Y[,k] - linear_predictor_current[,k] ) %*% (Y[,k] - linear_predictor_current[,k] )
+        d2_prop <- rinvgamma(
+          1,
+          n / 2 + gaussian_variance_prior_eps,
+          SS_prop / 2 + gaussian_variance_prior_eps
+        )
 
-        LogLikeProp <- (-n/2)*log(d2_prop) -(0.5/d2_prop)*SS -(1/sqrt(d2_prop))*t(Y[,k] - WB[,k]) %*%zeta2
-        LogLike <- (-n/2)*log(d2[k]) -(0.5/d2[k])*SS -(1/sqrt(d2[k]))*t(Y[,k] - WB[,k] ) %*%zeta2
-        LogPrior <- invgamma::dinvgamma(d2_prop, 0.01/2, 0.01/2, log = TRUE) - invgamma::dinvgamma(d2[k], 0.01/2, 0.01/2, log = TRUE)
-        LogProp <- invgamma::dinvgamma(d2[k], (n+0.01)/2, (SS_prop+0.01)/2, log = TRUE) - invgamma::dinvgamma(d2_prop, (n+0.01)/2, (SS_prop+0.01)/2 , log = TRUE)
+        LogLikeProp <- (-n/2)*log(d2_prop) -(0.5/d2_prop)*SS -(1/sqrt(d2_prop))*t(Y[,k] - linear_predictor_current[,k]) %*%zeta2
+        LogLike <- (-n/2)*log(d2[k]) -(0.5/d2[k])*SS -(1/sqrt(d2[k]))*t(Y[,k] - linear_predictor_current[,k] ) %*%zeta2
+        LogPrior <- invgamma::dinvgamma(
+          d2_prop,
+          gaussian_variance_prior_eps,
+          gaussian_variance_prior_eps,
+          log = TRUE
+        ) - invgamma::dinvgamma(
+          d2[k],
+          gaussian_variance_prior_eps,
+          gaussian_variance_prior_eps,
+          log = TRUE
+        )
+        LogProp <- invgamma::dinvgamma(
+          d2[k],
+          n / 2 + gaussian_variance_prior_eps,
+          SS_prop / 2 + gaussian_variance_prior_eps,
+          log = TRUE
+        ) - invgamma::dinvgamma(
+          d2_prop,
+          n / 2 + gaussian_variance_prior_eps,
+          SS_prop / 2 + gaussian_variance_prior_eps,
+          log = TRUE
+        )
         LogAccRatio <- LogLikeProp - LogLike  + LogPrior + LogProp
 
 
         if(log(runif(1))<LogAccRatio){
           d2[k] <- d2_prop
           d[k] <- sqrt(d2[k])
-          #d[k] <- 0.1
         }
 
-        ZCurr[,k] <- (Y[,k] - WBgamma)/d[k]
-        #for(i in 1:n){
-        ##NA 있는 경우....
-        #  ZCurr[i,k] <- (Y[i,k]-WBgamma[i])/d[k]
-        # }
+        latent_z[,k] <- (Y[,k] - WBgamma)/d[k]
 
 
       }else if(responseType[k]=="gamma"){
 
-        #############################################
-        ##
-        ## intercept, coeff update for gamma distn
-        ##
-        ###############################################
-        ## calculate zcurr
 
-        ZCurr <- updateZCurrGamma(Y, WB,  ZCurr, gammaAlpha, countgamma, k)
+        latent_z <- updateZCurrGamma(Y, linear_predictor_current,  latent_z, gammaAlpha, countgamma, k)
 
-        WBpropMat <- WB
-        WBpropMat[,k] <- WBprop
+        linear_predictor_proposed_matrix <- linear_predictor_current
+        linear_predictor_proposed_matrix[,k] <- linear_predictor_proposed
 
-        ZCurrprop <-  updateZCurrGamma(Y, WBpropMat, ZCurr, gammaAlpha, countgamma, k)
+        ZCurrprop <-  updateZCurrGamma(Y, linear_predictor_proposed_matrix, latent_z, gammaAlpha, countgamma, k)
 
-        ## zeta
-        zetaprop <- computeZetaGamma(ZCurrprop, Z_ind, invRCurr, k)
-
-        ## zeta2
-
-        zeta2prop <- computeZetaGamma2(ZCurrprop, Z_ind, invRCurr, k)
+        zetaprop <- computeZetaGamma(ZCurrprop, component_membership, invRCurr, k)
 
 
-        ## zeta
-        zeta <- computeZetaGamma(ZCurr, Z_ind, invRCurr, k)
+        zeta2prop <- computeZetaGamma2(ZCurrprop, component_membership, invRCurr, k)
 
-        ## zeta2
-        zeta2 <- computeZetaGamma2(ZCurr, Z_ind, invRCurr, k)
 
-        #countgamma <- countgamma+1
-        logLikeProp <- sum(dgamma(Y[,k], rate=gammaAlpha[countgamma]/exp(WBprop), shape= gammaAlpha[countgamma], log=TRUE))+
+        zeta <- computeZetaGamma(latent_z, component_membership, invRCurr, k)
+
+        zeta2 <- computeZetaGamma2(latent_z, component_membership, invRCurr, k)
+
+        logLikeProp <- sum(dgamma(Y[,k], rate=gammaAlpha[countgamma]/exp(linear_predictor_proposed), shape= gammaAlpha[countgamma], log=TRUE))+
           0.5*sum(zetaprop) - sum(zeta2prop)
-        logLike <- sum(dgamma(Y[,k], rate=gammaAlpha[countgamma]/exp(WB[,k]), shape= gammaAlpha[countgamma], log=TRUE))+
+        logLike <- sum(dgamma(Y[,k], rate=gammaAlpha[countgamma]/exp(linear_predictor_current[,k]), shape= gammaAlpha[countgamma], log=TRUE))+
           0.5*sum(zeta) - sum(zeta2)
 
         V_OLD_prior <- inv_bdiagmat_OLD
@@ -997,121 +1108,144 @@ fit_bnpmccr <- function(
 
         logAccRatio1 <- logPrior - dmvnorm( as.vector(Bprop) , muprop, inv_V,log=TRUE) + dmvnorm( as.vector(B_kgamma) ,muprop_OLD,inv_V_OLD,log=TRUE) +
           logpriorgamma
-        #logAccRatio <- logAccRatio1 + logLikeProp - logLike + loggammapropratio
-        logAccRatio <- logAccRatio1 + logLikeProp - logLike # + loggammapropratio
+        logAccRatio <- logAccRatio1 + logLikeProp - logLike
+        coefficient_proposal_total[k] <- coefficient_proposal_total[k] + 1
 
         if( log(runif(1)) < logAccRatio ){
           setone <- which(newGamma>0) + (k-1)*(length(newGamma))
           setzero <- which(newGamma==0) + (k-1)*(length(newGamma))
-          Gammacurr[setone]<-1
-          BCurr[setone]<-Bprop
+          gamma_current[setone]<-1
+          beta_current[setone]<-Bprop
 
-          Gammacurr[setzero] <- 0
-          BCurr[setzero]<-0
-          WBgamma<-WBprop
-          WB[,k]<-WBprop
+          gamma_current[setzero] <- 0
+          beta_current[setzero]<-0
+          WBgamma<-linear_predictor_proposed
+          linear_predictor_current[,k]<-linear_predictor_proposed
           acceptratio[k] <- acceptratio[k] + 1
-          ZCurr <- ZCurrprop
-          accRatiok[k] <- accRatiok[k] + 1
+          latent_z <- ZCurrprop
+          coefficient_accept_batch[k] <- coefficient_accept_batch[k] + 1
+          coefficient_accept_total[k] <- coefficient_accept_total[k] + 1
 
         }
 
-        if((s %% batch == 0)&(s>=300) & ( s < niter/2)){
-          acc_rate = accRatiok[k] / batch
-          if(acc_rate < 0.20 - 0.02){
-            var_z[,k] <- var_z[,k] - delRate
-
-            if(var_z[1,k] < 0.5 ){
-              var_z[,k] <- 0.5
-            }
-          }else if(acc_rate > 0.20 + 0.05){
-            var_z[,k] <- var_z[,k] + delRate
-          }
-          accRatiok[k] <- 0 # 50번마다
+        if (isTRUE(adapt_coefficient_proposals) && coefficient_adapt_delay > 0L && s == coefficient_adapt_delay) {
+          coefficient_accept_batch[k] <- 0
+        }
+        gamma_batch_size <- if (isTRUE(adapt_coefficient_proposals)) {
+          adaptation_batch_size(
+            iteration = s,
+            burnin = burnin,
+            batch_size = coefficient_adapt_batch,
+            start_iteration = coefficient_adapt_delay + 1L
+          )
+        } else {
+          0L
+        }
+        if (gamma_batch_size > 0L) {
+          acc_rate <- coefficient_accept_batch[k] / gamma_batch_size
+          coefficient_proposal_var[k] <- adapt_positive_tuning(
+            current_value = coefficient_proposal_var[k],
+            acceptance_rate = acc_rate,
+            target_rate = coefficient_target_accept[k],
+            lower_tolerance = coefficient_accept_tol_lower[k],
+            upper_tolerance = coefficient_accept_tol_upper[k],
+            log_step = coefficient_adapt_log_step,
+            min_value = coefficient_proposal_var_min,
+            max_value = coefficient_proposal_var_max
+          )
+          var_z[, k] <- coefficient_proposal_var[k]
+          coefficient_accept_batch[k] <- 0
         }
 
 
 
-        ## shape parameter update
-
-        #ZCurr <- updateZCurrGamma(Y, WB, ZCurr, gammaAlpha, countgamma, k)
-
-        #g[k] <- 1/rgamma(1, sum(Gammacurr[start:end])/2+0.5, t(WBgamma) %*% WBgamma/2+n/2)
-
-        ################################
-        ## update gk
-        #################################
-        for( q in 1:p ){
-          Gammaw <- Gammacurr[(start+ (ncol(Xmat))):end]
-          ind1 <- ((num_basis-1)*(q-1)+1)
-          ind2 <- ((num_basis-1)*q)
-          Gammaw <- Gammaw[ind1:ind2]
-          Betaw <- BCurr[(start+ (ncol(Xmat))):end]
-          Betaw <- Betaw[ind1:ind2]
-          sumgam <- sum(Gammaw)
-          WB1 <- W[, ind1:ind2] %*% Betaw
-
-          g[ (k-1)*p + q] <- 1/rgamma(1, sumgam/2+0.5, t(WB1) %*% WB1/2+n/2)
-
-        }
 
 
-        #############################################
-        ##
-        ## shape parameter update for gamma distrn
-        ##
-        ###############################################
+
+        g <- .bnpmccr_update_g_scales(
+          g = g,
+          gamma_block = gamma_current[start:end],
+          beta_block = beta_current[start:end],
+          varying_design_matrix = W,
+          num_basis = num_basis,
+          p = p,
+          response_index = k,
+          n = n
+        )
 
 
-        #ZTilde[,k] <- d[k]*ZCurr[,k] + WB[,k] + aj[,k]
 
-        gammaind <- which(Gammacurr[start:end]>0)
+
+
+        gammaind <- which(gamma_current[start:end]>0)
         Wgamma <- totalW[,gammaind]
-        B_k <- BCurr[start:end]
+        B_k <- beta_current[start:end]
         B_kgamma <- B_k[gammaind]
         WBgamma <-  Wgamma %*% as.matrix(B_kgamma)
 
-        gammaalphaProp <- rnorm(1, mean= log(gammaAlpha[countgamma]),sd=0.2)
+        additional_param_proposal_total[k] <- additional_param_proposal_total[k] + 1
+        gammaalphaProp <- rnorm(1, mean= log(gammaAlpha[countgamma]), sd = additional_param_proposal_sd[k])
 
-        ## calculate zcurr, k
-        ZCurr <- updateZCurrGamma(Y, WB, ZCurr, gammaAlpha, countgamma, k)
+        latent_z <- updateZCurrGamma(Y, linear_predictor_current, latent_z, gammaAlpha, countgamma, k)
 
-        ZCurrprop <-  updateZCurrGamma(Y, WB, ZCurr, exp(gammaalphaProp), 1, k)
-
+        ZCurrprop <-  updateZCurrGamma(Y, linear_predictor_current, latent_z, exp(gammaalphaProp), 1, k)
 
 
-        ## zeta
-        zetaprop <- computeZetaGamma(ZCurrprop, Z_ind, invRCurr, k)
 
-        ## zeta2
-        zeta2prop <- computeZetaGamma2(ZCurrprop, Z_ind, invRCurr, k)
+        zetaprop <- computeZetaGamma(ZCurrprop, component_membership, invRCurr, k)
 
-        ## zeta
-        zeta <- computeZetaGamma(ZCurr, Z_ind, invRCurr, k)
+        zeta2prop <- computeZetaGamma2(ZCurrprop, component_membership, invRCurr, k)
 
-        ## zeta2
-        zeta2 <- computeZetaGamma2(ZCurr, Z_ind, invRCurr, k)
+        zeta <- computeZetaGamma(latent_z, component_membership, invRCurr, k)
 
-        logPriorRatio <- invgamma::dinvgamma(exp(gammaalphaProp),0.001,0.001, log=TRUE) - invgamma::dinvgamma(gammaAlpha[countgamma],0.001,0.001, log=TRUE)
+        zeta2 <- computeZetaGamma2(latent_z, component_membership, invRCurr, k)
 
-        logLikeProp <- sum(dgamma(Y[,k],rate=exp(gammaalphaProp)/exp(WB[,k]),shape=exp(gammaalphaProp),log = TRUE))+
+        logPriorRatio <- log_scale_prior_ratio(
+          proposed_log_value = gammaalphaProp,
+          current_log_value = log(gammaAlpha[countgamma]),
+          sd = log_additional_param_prior_sd
+        )
+
+        logLikeProp <- sum(dgamma(Y[,k],rate=exp(gammaalphaProp)/exp(linear_predictor_current[,k]),shape=exp(gammaalphaProp),log = TRUE))+
           0.5*sum(zetaprop) - sum(zeta2prop)
-        logLike <- sum(dgamma(Y[,k],rate=gammaAlpha[countgamma]/exp(WB[,k]),shape=gammaAlpha[countgamma],log=TRUE))+
+        logLike <- sum(dgamma(Y[,k],rate=gammaAlpha[countgamma]/exp(linear_predictor_current[,k]),shape=gammaAlpha[countgamma],log=TRUE))+
           0.5*sum(zeta) - sum(zeta2)
 
-        logPropRatio <- (gammaalphaProp) - log(gammaAlpha[countgamma]) ## ??
+        logPropRatio <- (gammaalphaProp) - log(gammaAlpha[countgamma])
         logAccRatio <- logPriorRatio + logLikeProp - logLike + logPropRatio
 
+        gamma_additional_param_accepted <- FALSE
         if(log(runif(1)) < logAccRatio){
 
           gammaAlpha[countgamma]<-exp(gammaalphaProp)
-          ZCurr <- ZCurrprop
+          latent_z <- ZCurrprop
+          gamma_additional_param_accepted <- TRUE
+        }
+        if (gamma_additional_param_accepted) {
+          additional_param_accept_count[k] <- additional_param_accept_count[k] + 1
+          additional_param_accept_total[k] <- additional_param_accept_total[k] + 1
+        }
+        current_additional_param_batch <- if (isTRUE(adapt_additional_params)) {
+          adaptation_batch_size(s, burnin, additional_param_adapt_batch)
+        } else {
+          0L
+        }
+        if (current_additional_param_batch > 0L) {
+          observed_accept_rate <- additional_param_accept_count[k] / current_additional_param_batch
+          additional_param_proposal_sd[k] <- adapt_rw_proposal_sd(
+            current_sd = additional_param_proposal_sd[k],
+            acceptance_rate = observed_accept_rate,
+            target_rate = additional_param_target_accept[k],
+            tolerance = additional_param_accept_tol,
+            log_step = additional_param_adapt_log_step,
+            min_sd = additional_param_min_proposal_sd,
+            max_sd = additional_param_max_proposal_sd
+          )
+          additional_param_accept_count[k] <- 0
         }
 
-        ## shape parameter update
 
-        ZCurr <- updateZCurrGamma(Y, WB, ZCurr, gammaAlpha, countgamma, k)
-        #ZCurr[i, k] <- (ZTilde[i,k] -WB[i,k] -aj[i,k])*1/d[k]
+        latent_z <- updateZCurrGamma(Y, linear_predictor_current, latent_z, gammaAlpha, countgamma, k)
 
 
 
@@ -1120,33 +1254,28 @@ fit_bnpmccr <- function(
         if(responseType[k]=="binary"){
 
           if(length(gammaind)>0){
-            setone <- ( start-1) + which(Gammacurr[start:end]>0)
-            BCurr[setone]<-Bprop
+            setone <- ( start-1) + which(gamma_current[start:end]>0)
+            beta_current[setone]<-Bprop
           }
-          setzero <- ( start- 1)+ which(Gammacurr[start:end]==0)
-          BCurr[setzero]<-0
-          WBgamma <- WBprop
-          WB[,k] <- WBgamma
+          setzero <- ( start- 1)+ which(gamma_current[start:end]==0)
+          beta_current[setzero]<-0
+          WBgamma <- linear_predictor_proposed
+          linear_predictor_current[,k] <- WBgamma
           var_z[,k] <- rep(1,n)
 
-          ## update gk
-          ## update gk
-          for( q in 1:p ){
-            Gammaw <- Gammacurr[(start+ (ncol(Xmat))):end]
-            ind1 <- ((num_basis-1)*(q-1)+1)
-            ind2 <- ((num_basis-1)*q)
-            Gammaw <- Gammaw[ind1:ind2]
-            Betaw <- BCurr[(start+ (ncol(Xmat))):end]
-            Betaw <- Betaw[ind1:ind2]
-            sumgam <- sum(Gammaw)
-            WB1 <- W[, ind1:ind2] %*% Betaw
-
-            g[ (k-1)*p + q] <- 1/rgamma(1, sumgam/2+0.5, t(WB1) %*% WB1/2+n/2)
-
-          }
+          g <- .bnpmccr_update_g_scales(
+            g = g,
+            gamma_block = gamma_current[start:end],
+            beta_block = beta_current[start:end],
+            varying_design_matrix = W,
+            num_basis = num_basis,
+            p = p,
+            response_index = k,
+            n = n
+          )
 
 
-          ZCurr[,k] <- ZTilde[,k]-WB[,k] # -aj[,k]-XB[,k]
+          latent_z[,k] <- latent_linear_predictor[,k]-linear_predictor_current[,k]
           TU[, k] <- cutPoint[[k]][Y[, k] + 2] - WBgamma
           TL[, k] <- cutPoint[[k]][Y[, k] + 1] - WBgamma
 
@@ -1156,116 +1285,72 @@ fit_bnpmccr <- function(
         if(responseType[k]=="ordinal"){
 
           if(length(gammaind)>0){
-            setone <-  (start-1 )+ which(Gammacurr[start:end]>0)
-            BCurr[setone]<-Bprop
+            setone <-  (start-1 )+ which(gamma_current[start:end]>0)
+            beta_current[setone]<-Bprop
           }
-          setzero <- (start- 1)+ which(Gammacurr[start:end]==0)
-          BCurr[setzero]<-0
-          WBgamma <- WBprop
-          WB[,k] <- WBgamma
+          setzero <- (start- 1)+ which(gamma_current[start:end]==0)
+          beta_current[setzero]<-0
+          WBgamma <- linear_predictor_proposed
+          linear_predictor_current[,k] <- WBgamma
 
-          ## update gk
-          ## update gk
-          for( q in 1:p ){
-            Gammaw <- Gammacurr[(start+ (ncol(Xmat))):end]
-            ind1 <- ((num_basis-1)*(q-1)+1)
-            ind2 <- ((num_basis-1)*q)
-            Gammaw <- Gammaw[ind1:ind2]
-            Betaw <- BCurr[(start+ (ncol(Xmat))):end]
-            Betaw <- Betaw[ind1:ind2]
-            sumgam <- sum(Gammaw)
-            WB1 <- W[, ind1:ind2] %*% Betaw
+          g <- .bnpmccr_update_g_scales(
+            g = g,
+            gamma_block = gamma_current[start:end],
+            beta_block = beta_current[start:end],
+            varying_design_matrix = W,
+            num_basis = num_basis,
+            p = p,
+            response_index = k,
+            n = n
+          )
 
-            g[ (k-1)*p + q] <- 1/rgamma(1, sumgam/2+0.5, t(WB1) %*% WB1/2+n/2)
 
-          }
-
-          # g[k] <- 1/rgamma(1, sum(Gammacurr[start:end])/2+0.5, t(WBgamma) %*% WBgamma/2+n/2)
-
-          ZCurr[,k] <- ZTilde[,k]-WB[,k]
+          latent_z[,k] <- latent_linear_predictor[,k]-linear_predictor_current[,k]
           TU[, k] <- cutPoint[[k]][Y[, k] + 2] - WBgamma
           TL[, k] <- cutPoint[[k]][Y[, k] + 1] - WBgamma
 
         }
-        ## if binomial
         if(responseType[k]=='binomial'){
-          ## implicit marginalization impossible..
-          #countbinom<-countbinom+1
-          TU[,k]<- qnorm(pbinom(Y[,k],size=nTrial[countbinom],prob = 1/(1+exp(-WB[,k]  ))))
-          TUProp<- qnorm(pbinom(Y[,k],size=nTrial[countbinom],prob = 1/(1+exp(-WBprop  ))))
-          TL[,k]<- qnorm(pbinom(Y[,k]-1,size=nTrial[countbinom],prob = 1/(1+exp(-WB[,k]  ))))
-          TLProp<- qnorm(pbinom(Y[,k]-1,size=nTrial[countbinom],prob = 1/(1+exp(-WBprop    ))))
+          TU[,k]<- qnorm(pbinom(Y[,k],size=nTrial[countbinom],prob = 1/(1+exp(-linear_predictor_current[,k]  ))))
+          TUProp<- qnorm(pbinom(Y[,k],size=nTrial[countbinom],prob = 1/(1+exp(-linear_predictor_proposed  ))))
+          TL[,k]<- qnorm(pbinom(Y[,k]-1,size=nTrial[countbinom],prob = 1/(1+exp(-linear_predictor_current[,k]  ))))
+          TLProp<- qnorm(pbinom(Y[,k]-1,size=nTrial[countbinom],prob = 1/(1+exp(-linear_predictor_proposed    ))))
 
-          ## F(y)=1 => qnorm(1) inf방지,,,..
-          approxInd <- union(which(TU[, k] == TL[, k]), which(TL[, k] == Inf))
-          ##approx ind ??
-          if ((length(approxInd) > 0))
-          {
-            TL[, k][approxInd] <- qnorm(0.9999999999999)
-            TU[, k][approxInd] <- qnorm(0.99999999999999)
-          }
-          approxInd <- union(which(TUProp == TLProp), which(TLProp == Inf))
-          if ((length(approxInd) > 0))
-          {
-            TLProp[approxInd] <- qnorm(0.9999999999999)
-            TUProp[approxInd] <- qnorm(0.99999999999999)
-          }
+          current_bounds <- .bnpmccr_stabilize_truncation_bounds(TL[, k], TU[, k])
+          TL[, k] <- current_bounds$lower
+          TU[, k] <- current_bounds$upper
+          proposed_bounds <- .bnpmccr_stabilize_truncation_bounds(TLProp, TUProp)
+          TLProp <- proposed_bounds$lower
+          TUProp <- proposed_bounds$upper
 
 
         }
         if(responseType[k]=='negative binomial'){
-          #countnegbinom <- countnegbinom+1
-          ## implicit marginalization impossible..
-          ## implicit marginalization impossible..
-          TU[,k]<- qnorm(pnbinom(Y[,k],size=negBinomPar[countnegbinom],mu = exp(WB[,k]) ))
-          TUProp<- qnorm(pnbinom(Y[,k],size=negBinomPar[countnegbinom],mu = exp(WBprop)  ))
-          TL[,k]<- qnorm(pnbinom(Y[,k]-1,size=negBinomPar[countnegbinom],mu = exp(WB[,k]) ))
-          TLProp<- qnorm(pnbinom(Y[,k]-1,size=negBinomPar[countnegbinom],mu = exp(WBprop)  ))
+          TU[,k]<- qnorm(pnbinom(Y[,k],size=negBinomPar[countnegbinom],mu = exp(linear_predictor_current[,k]) ))
+          TUProp<- qnorm(pnbinom(Y[,k],size=negBinomPar[countnegbinom],mu = exp(linear_predictor_proposed)  ))
+          TL[,k]<- qnorm(pnbinom(Y[,k]-1,size=negBinomPar[countnegbinom],mu = exp(linear_predictor_current[,k]) ))
+          TLProp<- qnorm(pnbinom(Y[,k]-1,size=negBinomPar[countnegbinom],mu = exp(linear_predictor_proposed)  ))
 
-          ## F(y)=1 => qnorm(1) inf방지,,,..
-          approxInd <- union(which(TU[, k] == TL[, k]), which(TL[, k] == Inf))
-          ##approx ind ??
-          if ((length(approxInd) > 0))
-          {
-            TL[, k][approxInd] <- qnorm(0.9999999999999)
-            TU[, k][approxInd] <- qnorm(0.99999999999999)
-          }
-          approxInd <- union(which(TUProp == TLProp), which(TLProp == Inf))
-          if ((length(approxInd) > 0))
-          {
-            TLProp[approxInd] <- qnorm(0.9999999999999)
-            TUProp[approxInd] <- qnorm(0.99999999999999)
-          }
+          current_bounds <- .bnpmccr_stabilize_truncation_bounds(TL[, k], TU[, k])
+          TL[, k] <- current_bounds$lower
+          TU[, k] <- current_bounds$upper
+          proposed_bounds <- .bnpmccr_stabilize_truncation_bounds(TLProp, TUProp)
+          TLProp <- proposed_bounds$lower
+          TUProp <- proposed_bounds$upper
 
-        } ## response type ='negbinom'
+        }
 
-        ## binomial, neg binomial update
         if( responseType[k]=='binomial' || responseType[k]=='negative binomial' ){
 
-          ###########################################################
-          ##
-          ## intercept, coeff update for binom, neg binom distn
-          ##
-          ############################################################
-          ## for proposed
           diffLikeProp <- rep(0,n); diffLike <- rep(0,n)
 
-          diffLike_results <- updateDiffLike(RCurr, Z_ind, ZCurr,k - 1,  TUProp,TLProp,TU,TL)
+          diffLike_results <- updateDiffLike(RCurr, component_membership, latent_z,k - 1,  TUProp,TLProp,TU,TL)
 
-          # for( j in 1:n){
-          #   RR <- RCurr[[Z_ind[j]]][k,-k] %*% solve(RCurr[[Z_ind[j]]][-k,-k])
-          #  mean_z <- RR %*% ZCurr[j,-k]
-          #   sd_z <- (1- RR %*% RCurr[[Z_ind[j]]][-k,k])
-          #    diffLikeProp[j] <-  pnorm((TUProp[j]-mean_z)/sqrt(sd_z))-pnorm((TLProp[j]-mean_z)/sqrt(sd_z))
-          #    diffLike[j] <- pnorm((TU[j,k]-mean_z)/sqrt(sd_z))-pnorm((TL[j,k]-mean_z)/sqrt(sd_z))
-          # }
           diffLikeProp <- diffLike_results[[1]]
           diffLike <- diffLike_results[[2]]
 
           diffLikeProp[which(diffLikeProp <= 0)] <- pnorm(Inf) - pnorm(8.2)
-          # diffLikeProp[is.na(diffLikeProp)] <- pnorm(Inf) - pnorm(8.2) ##
           logLikeProp <- sum(log(diffLikeProp))
-          ## for current
           diffLike[which(diffLike<= 0)] <- pnorm(Inf) - pnorm(8.2)
           logLike <- sum(log(diffLike))
 
@@ -1280,110 +1365,89 @@ fit_bnpmccr <- function(
 
           logAccRatio1 <- logPrior - dmvnorm( as.vector(Bprop) , muprop, inv_V,log=TRUE) + dmvnorm( as.vector(B_kgamma) ,muprop_OLD,inv_V_OLD,log=TRUE) +
             logpriorgamma
-          #logAccRatio <- logAccRatio1 + logLikeProp - logLike + loggammapropratio
-          logAccRatio <- logAccRatio1 + logLikeProp - logLike # + loggammapropratio
+          logAccRatio <- logAccRatio1 + logLikeProp - logLike
+          coefficient_proposal_total[k] <- coefficient_proposal_total[k] + 1
 
           if( log(runif(1)) < logAccRatio ){
             setone <- which(newGamma>0) + (k-1)*(length(newGamma))
             setzero <- which(newGamma==0) + (k-1)*(length(newGamma))
-            Gammacurr[setone]<-1
-            BCurr[setone]<-Bprop
+            gamma_current[setone]<-1
+            beta_current[setone]<-Bprop
 
-            Gammacurr[setzero] <- 0
-            BCurr[setzero]<-0
-            WBgamma<-WBprop
-            WB[,k]<-WBprop
+            gamma_current[setzero] <- 0
+            beta_current[setzero]<-0
+            WBgamma<-linear_predictor_proposed
+            linear_predictor_current[,k]<-linear_predictor_proposed
             TU[,k] <-TUProp
             TL[,k] <- TLProp
-            #accRatio <- accRatio +1
-
-            if(responseType[k] == "binomial"){
-              acceptratio[k] <- acceptratio[k] + 1
-              accRatiok[k] <- accRatiok[k] + 1
-            }else{
-              acceptratio[k] <- acceptratio[k] + 1
-              accRatiok[k] <- accRatiok[k] + 1
-            }
-
+            acceptratio[k] <- acceptratio[k] + 1
+            coefficient_accept_batch[k] <- coefficient_accept_batch[k] + 1
+            coefficient_accept_total[k] <- coefficient_accept_total[k] + 1
           }
 
-          if(responseType[k]=="binomial"){
-            #accRatiok[k] <- accRatiok[k] + 1
-            if((s %% batch == 0)&(s>=300)&( s < niter/2)){
-              acc_rate = accRatiok[k] / batch
-              if(acc_rate < 0.07 - 0.03){
-                var_z[,k] <- var_z[,k] - delRate
-                if(var_z[1,k] < 0.5 ){
-                  var_z[,k] <- 0.5
-                }
-              }else if(acc_rate > 0.07 + 0.03){
-                var_z[,k] <- var_z[,k] + delRate
-              }
-              accRatiok[k] <- 0 # 50번마다
+          if (isTRUE(adapt_coefficient_proposals) && coefficient_adapt_delay > 0L && s == coefficient_adapt_delay) {
+            coefficient_accept_batch[k] <- 0
+            if (responseType[k] == "negative binomial" && !is.null(negbin_coefficient_proposal_var_reset)) {
+              coefficient_proposal_var[k] <- negbin_coefficient_proposal_var_reset
+              var_z[, k] <- coefficient_proposal_var[k]
             }
-
-            #
-          }else{
-            # accRatiok[k] <- accRatiok[k] + 1
-            if(s == 300){
-              var_z[,k] <- 2.5
-            }
-
-            if((s %% batch == 0)&(s>=300)&( s < niter/2)){
-
-              acc_rate = accRatiok[k] / batch
-              if(acc_rate < (0.04 - 0.01)){
-                var_z[,k] <- var_z[,k] - delRate
-              }else if(acc_rate > (0.04 + 0.03)){
-                var_z[,k] <- var_z[,k] + delRate
-              }
-              accRatiok[k] <- 0 # 50번마다
-            }
-
+          }
+          coefficient_batch_size <- if (isTRUE(adapt_coefficient_proposals)) {
+            adaptation_batch_size(
+              iteration = s,
+              burnin = burnin,
+              batch_size = coefficient_adapt_batch,
+              start_iteration = coefficient_adapt_delay + 1L
+            )
+          } else {
+            0L
+          }
+          if (coefficient_batch_size > 0L) {
+            acc_rate <- coefficient_accept_batch[k] / coefficient_batch_size
+            coefficient_proposal_var[k] <- adapt_positive_tuning(
+              current_value = coefficient_proposal_var[k],
+              acceptance_rate = acc_rate,
+              target_rate = coefficient_target_accept[k],
+              lower_tolerance = coefficient_accept_tol_lower[k],
+              upper_tolerance = coefficient_accept_tol_upper[k],
+              log_step = coefficient_adapt_log_step,
+              min_value = coefficient_proposal_var_min,
+              max_value = coefficient_proposal_var_max
+            )
+            var_z[, k] <- coefficient_proposal_var[k]
+            coefficient_accept_batch[k] <- 0
           }
 
-          ################################
-          ## update gk
-          #################################
-          for( q in 1:p ){
-            Gammaw <- Gammacurr[(start+ (ncol(Xmat))):end]
-            ind1 <- ((num_basis-1)*(q-1)+1)
-            ind2 <- ((num_basis-1)*q)
-            Gammaw <- Gammaw[ind1:ind2]
-            Betaw <- BCurr[(start+ (ncol(Xmat))):end]
-            Betaw <- Betaw[ind1:ind2]
-            sumgam <- sum(Gammaw)
-            WB1 <- W[, ind1:ind2] %*% Betaw
+          g <- .bnpmccr_update_g_scales(
+            g = g,
+            gamma_block = gamma_current[start:end],
+            beta_block = beta_current[start:end],
+            varying_design_matrix = W,
+            num_basis = num_basis,
+            p = p,
+            response_index = k,
+            n = n
+          )
 
-            g[ (k-1)*p + q] <- 1/rgamma(1, sumgam/2+0.5, t(WB1) %*% WB1/2+n/2)
-
-          }
-
-          # ZCurr[, k] <- ZTilde[, k] - WB[, k] #-XB[,k] ## 이거 빼면 좀 달라지나?
         }
 
-        ## update cut-points
         if(responseType[k]=="ordinal"){
-          gammaind <- which(Gammacurr[start:end]>0)
+          gammaind <- which(gamma_current[start:end] > 0)
 
-          if(length(gammaind)>0){
-            Wgamma <- totalW[,gammaind]
-            B_k <- BCurr[start:end]
+          if (length(gammaind) > 0L) {
+            Wgamma <- totalW[, gammaind, drop = FALSE]
+            B_k <- beta_current[start:end]
             B_kgamma <- B_k[gammaind]
-            WBgamma <-  Wgamma %*% as.matrix(B_kgamma)
-          } else{
-            Wgamma <- rep(0,n)
-            B_k <- rep(0,ncol(Xmat) + ncol(W))
-            B_kgamma<-0
-            WBgamma <- rep(0,n)
+            WBgamma <- Wgamma %*% as.matrix(B_kgamma)
+          } else {
+            WBgamma <- rep(0, n)
           }
 
-          var_z[,k] <- rep(1,n)
-          ## cutpoint -> 현재 cutpoint.. cutpoint_tmp : 0부터 inf전까지..
-          cutPoint_TMP <- rep(NA, length(cutPoint[[k]]) - 2)
+          var_z[, k] <- rep(1, n)
+          cutPoint_TMP <- rep(NA_real_, length(cutPoint[[k]]) - 2L)
           cutPoint_TMP[1] <- 0
-          cutPoint_TMP[2:length(cutPoint_TMP)] <- log(cutPoint[[k]][3: (length(cutPoint[[k]])-1)] - cutPoint[[k]][2:(length(cutPoint[[k]])-2)])
-          ordinal_cutpoint_proposal_total[k] <- ordinal_cutpoint_proposal_total[k] + 1
+          cutPoint_TMP[2:length(cutPoint_TMP)] <- log(cutPoint[[k]][3:(length(cutPoint[[k]]) - 1L)] - cutPoint[[k]][2:(length(cutPoint[[k]]) - 2L)])
+          ordinal_cutpoint_proposal_total[k] <- ordinal_cutpoint_proposal_total[k] + 1L
           cutpoint_proptmp <- cutPoint_TMP[2:length(cutPoint_TMP)] + stats::rnorm(
             length(cutPoint_TMP) - 1L,
             mean = 0,
@@ -1392,54 +1456,49 @@ fit_bnpmccr <- function(
           cutPoint_prop <- cutPoint[[k]]
           cutPoint_prop[3] <- exp(cutpoint_proptmp)[1]
 
-          if(nCat[k]>= 4){
-
-            for( j in (4:nCat[k])){
-              cutPoint_prop[j] <- sum(exp(cutpoint_proptmp)[1:(j-2)]) ## -inf, 0 빠졌으므로 두개차이..-2
+          if (nCat[k] >= 4L) {
+            for (j in 4:nCat[k]) {
+              cutPoint_prop[j] <- sum(exp(cutpoint_proptmp)[1:(j - 2L)])
             }
           }
 
-          TUProp <- cutPoint_prop[Y[,k]+2] - WBgamma
-          TU[,k] <- cutPoint[[k]][Y[,k]+2] - WBgamma
-          TLProp <- cutPoint_prop[Y[,k]+1] - WBgamma
-          TL[,k] <- cutPoint[[k]][Y[,k]+1] - WBgamma
+          TUProp <- cutPoint_prop[Y[, k] + 2L] - WBgamma
+          TU[, k] <- cutPoint[[k]][Y[, k] + 2L] - WBgamma
+          TLProp <- cutPoint_prop[Y[, k] + 1L] - WBgamma
+          TL[, k] <- cutPoint[[k]][Y[, k] + 1L] - WBgamma
 
           logpriorRatio <- normal_prior_ratio(
             proposed_value = cutpoint_proptmp,
             current_value = cutPoint_TMP[2:length(cutPoint_TMP)],
             sd = ordinal_threshold_prior_sd
           )
-          diffLikeProp <- rep(0,n); diffLike <- rep(0,n)
-          diffLike_results <- updateDiffLike(RCurr, Z_ind, ZCurr,k - 1,  TUProp,TLProp,TU,TL)
-
+          diffLike_results <- updateDiffLike(RCurr, component_membership, latent_z, k - 1L, TUProp, TLProp, TU, TL)
           diffLikeProp <- diffLike_results[[1]]
           diffLike <- diffLike_results[[2]]
 
-          diffLikeProp[which(diffLikeProp == 0)] <- pnorm(Inf) - pnorm(8.2) ## 0 방지..
+          diffLikeProp[which(diffLikeProp <= 0)] <- pnorm(Inf) - pnorm(8.2)
           logLikeProp <- sum(log(diffLikeProp))
 
-          diffLike[which(diffLike == 0)] <- pnorm(Inf) - pnorm(8.2) ## 0 방지..
+          diffLike[which(diffLike <= 0)] <- pnorm(Inf) - pnorm(8.2)
           logLike <- sum(log(diffLike))
 
           logAccRatio <- logpriorRatio + logLikeProp - logLike
 
-          if(log(runif(1)) < logAccRatio){
+          if (log(runif(1)) < logAccRatio) {
             cutPoint[[k]][3] <- cutPoint_prop[3]
-            if (nCat[k] >= 4)
-            {
-              for (j in 4 : nCat[k])
-              {
+            if (nCat[k] >= 4L) {
+              for (j in 4:nCat[k]) {
                 cutPoint[[k]][j] <- cutPoint_prop[j]
               }
             }
-            TU[,k] <- TUProp
-            TL[,k] <- TLProp
-            ordinal_cutpoint_accept_batch[k] <- ordinal_cutpoint_accept_batch[k] + 1
-            ordinal_cutpoint_accept_total[k] <- ordinal_cutpoint_accept_total[k] + 1
+            TU[, k] <- TUProp
+            TL[, k] <- TLProp
+            ordinal_cutpoint_accept_batch[k] <- ordinal_cutpoint_accept_batch[k] + 1L
+            ordinal_cutpoint_accept_total[k] <- ordinal_cutpoint_accept_total[k] + 1L
           }
 
           if (isTRUE(adapt_ordinal_cutpoint_proposals) && ordinal_cutpoint_adapt_delay > 0L && s == ordinal_cutpoint_adapt_delay) {
-            ordinal_cutpoint_accept_batch[k] <- 0
+            ordinal_cutpoint_accept_batch[k] <- 0L
           }
           ordinal_cutpoint_batch_size <- if (isTRUE(adapt_ordinal_cutpoint_proposals)) {
             adaptation_batch_size(
@@ -1462,88 +1521,99 @@ fit_bnpmccr <- function(
               min_sd = ordinal_cutpoint_min_proposal_sd,
               max_sd = ordinal_cutpoint_max_proposal_sd
             )
-            ordinal_cutpoint_accept_batch[k] <- 0
+            ordinal_cutpoint_accept_batch[k] <- 0L
           }
+        }
 
-        }## ordinal cutpoint update
 
-
-        ## negative binomial parameter update ..
         if(responseType[k]=='negative binomial'){
-          ## 이걸 또 계산해야하나?
-          gammaind <- which(Gammacurr[start:end]>0)
+          gammaind <- which(gamma_current[start:end]>0)
           Wgamma <- totalW[,gammaind]
-          B_k <- BCurr[start:end]
+          B_k <- beta_current[start:end]
           B_kgamma <- B_k[gammaind]
           WBgamma <-  Wgamma %*% as.matrix(B_kgamma)
 
 
-          rhoProp <- rnorm(1, mean= log(negBinomPar[countnegbinom]),sd=0.05)
+          additional_param_proposal_total[k] <- additional_param_proposal_total[k] + 1
+          rhoProp <- rnorm(1, mean= log(negBinomPar[countnegbinom]), sd = additional_param_proposal_sd[k])
           TUProp <- qnorm(pnbinom(Y[,k],size=exp(rhoProp),mu = exp(WBgamma) ))
           TLProp <- qnorm(pnbinom(Y[,k]-1,size=exp(rhoProp),mu = exp(WBgamma) ))
 
-          ##TU[,k], TL[,k]는 이미 들어가 있슴...
-          approxInd <- union(which(TUProp == TLProp), which(TLProp == Inf))
+          proposed_bounds <- .bnpmccr_stabilize_truncation_bounds(TLProp, TUProp)
+          TLProp <- proposed_bounds$lower
+          TUProp <- proposed_bounds$upper
 
-          if ((length(approxInd) > 0))
-          {
-            TLProp[approxInd] <- qnorm(0.9999999999999)
-            TUProp[approxInd] <- qnorm(0.99999999999999)
-          }
-
-          logPriorRatio <- invgamma:: dinvgamma(exp(rhoProp),0.001,0.001, log=TRUE) - invgamma:: dinvgamma(negBinomPar[countnegbinom],0.001, 0.001, log=TRUE)
-          #logPriorRatio <- dgamma(rhoProp,2,rate=1, log=TRUE) - dgamma(negBinomPar[countnegbinom],2,rate=1, log=TRUE)
+          logPriorRatio <- log_scale_prior_ratio(
+            proposed_log_value = rhoProp,
+            current_log_value = log(negBinomPar[countnegbinom]),
+            sd = log_additional_param_prior_sd
+          )
 
           diffLikeProp <- rep(0,n); diffLike <- rep(0,n)
 
-          diffLike_results <- updateDiffLike(RCurr, Z_ind,ZCurr,k - 1,  TUProp,TLProp,TU,TL)
+          diffLike_results <- updateDiffLike(RCurr, component_membership,latent_z,k - 1,  TUProp,TLProp,TU,TL)
 
           diffLikeProp <- diffLike_results[[1]]
           diffLike <- diffLike_results[[2]]
 
-          #diffLikeProp<- pnorm((TUProp-mu[,k])/sqrt(sigma[,k]))-pnorm((TLProp-mu[,k])/sqrt(sigma[,k]))
           diffLikeProp[which(diffLikeProp==0)] <- 10^(-16)
           logLikeProp <- sum(log(diffLikeProp))
 
 
-          #diffLike <- pnorm((TU[,k]-mu[,k])/sqrt(sigma[,k]))-pnorm((TL[,k]-mu[,k])/sqrt(sigma[,k]))
           diffLike[which(diffLike==0)] <- 10^(-16)
           logLike <- sum(log(diffLike))
 
-          logPropRatio <- rhoProp - log(negBinomPar[countnegbinom]) ## ??
+          logPropRatio <- rhoProp - log(negBinomPar[countnegbinom])
           logAccRatio <- logPriorRatio + logLikeProp - logLike + logPropRatio
 
+          negbin_additional_param_accepted <- FALSE
           if(log(runif(1)) < logAccRatio){
             TU[,k]<-TUProp
             TL[,k] <-TLProp
             negBinomPar[countnegbinom]<-exp(rhoProp)
-            #negBinomPar[countnegbinom]<-(rhoProp)
+            negbin_additional_param_accepted <- TRUE
+          }
+          if (negbin_additional_param_accepted) {
+            additional_param_accept_count[k] <- additional_param_accept_count[k] + 1
+            additional_param_accept_total[k] <- additional_param_accept_total[k] + 1
+          }
+          current_additional_param_batch <- if (isTRUE(adapt_additional_params)) {
+            adaptation_batch_size(s, burnin, additional_param_adapt_batch)
+          } else {
+            0L
+          }
+          if (current_additional_param_batch > 0L) {
+            observed_accept_rate <- additional_param_accept_count[k] / current_additional_param_batch
+            additional_param_proposal_sd[k] <- adapt_rw_proposal_sd(
+              current_sd = additional_param_proposal_sd[k],
+              acceptance_rate = observed_accept_rate,
+              target_rate = additional_param_target_accept[k],
+              tolerance = additional_param_accept_tol,
+              log_step = additional_param_adapt_log_step,
+              min_sd = additional_param_min_proposal_sd,
+              max_sd = additional_param_max_proposal_sd
+            )
+            additional_param_accept_count[k] <- 0
           }
 
 
-        }## negative binomial parameter update
+        }
 
 
-        ## update the latent variable Z for non-gaussian variables
-        ZCurr <- updateZCurr( RCurr, Z_ind, ZCurr,  k - 1,  TL,  TU )
+        latent_z <- updateZCurr( RCurr, component_membership, latent_z,  k - 1,  TL,  TU )
 
-        ##for(i in 1:n){
-        ##na냐 아니냐..나눠줘야 하는데..
-        ##  RR <- RCurr[[Z_ind[i]]][k,-k] %*% solve(RCurr[[Z_ind[i]]][-k,-k])
-        ##  mean_z <- RR %*% ZCurr[i,-k]
-        ##  sd_z <- sqrt(1- RR %*% RCurr[[Z_ind[i]]][-k,k])
-        ##  ZCurr[i,k] <- truncnorm::rtruncnorm(1, a = TL[i,k], b = TU[i,k], mean= mean_z, sd= sd_z)
-        ##}
       }
-    } ##for k=1,..,m
+    }
 
-    ## compute the probability of indicator variable
-    # 1) pi_prob 계산 (Stick-Breaking 식)
+
+
+
+
     alpha_mat <- matrix(alpha_h, nrow = n, ncol = H, byrow = TRUE)
-    P <- pnorm(alpha_mat + WB_x)     # n x H, element-wise pnorm
+    P <- pnorm(alpha_mat + psbp_linear_predictor)
     pi_prob <- matrix(NA, n, H)
 
-    remainLen <- rep(1, n)  # 남아있는 stick length
+    remainLen <- rep(1, n)
 
     for(h in seq_len(H - 1)) {
       pi_prob[, h] <- remainLen * P[, h]
@@ -1552,62 +1622,50 @@ fit_bnpmccr <- function(
 
     pi_prob[, H] <- remainLen
 
-    # 2) copula_prob 계산
     copula_prob <- matrix(NA, n, H)
 
     epsilon <- 1e-12
     pi_prob <- pmax(pi_prob, epsilon)
 
     for(h in seq_len(H)) {
-      # (a) 상수항
       log_det_Rh <- as.numeric(determinant(RCurr[[h]], logarithm = TRUE)$modulus)
       const_term <- -0.5 * log_det_Rh
 
-      # (b) (invRCurr[[h]] - diag(1, m)) 계산
       M_h <- invRCurr[[h]] - diag(1, m)
 
-      # (c) -0.5 * z_j^T M_h z_j (모든 j 동시에 벡터화)
-      quadform_vec <- rowSums((ZCurr %*% M_h) * ZCurr)
+      quadform_vec <- rowSums((latent_z %*% M_h) * latent_z)
 
-      # (d) copula_prob 계산
       copula_prob[, h] <- const_term + (-0.5)*quadform_vec + log(pi_prob[, h])
     }
 
-    # 3) row-wise softmax
-    exp_copula <- exp(copula_prob)
-    row_sum_exp <- rowSums(exp_copula)
-    copula_prob <- exp_copula / row_sum_exp
+    copula_prob <- .bnpmccr_softmax_rows(copula_prob)
 
-    # 4) 인덱스 샘플링
-    Z_ind <- apply(
+    component_membership <- apply(
       copula_prob, 1,
       function(prob_j) sample.int(H, size = 1, prob = prob_j)
     )
 
 
     for(h in 1:H){
-      num_pi[h] <- sum(Z_ind==h)
+      num_pi[h] <- sum(component_membership==h)
     }
 
 
-    Z_star <- matrix(NA, n, H-1)
-    # update Z_star
-    Z_star <- update_Z_star(Z_ind, WB_x, Z_star, alpha_h, H)
+    z_star <- update_Z_star(component_membership, psbp_linear_predictor, z_star, alpha_h, H)
 
-    updateDP_results <- updateDPParameters( H, p2, Z_ind,
-                                            Gammacurr_x, W_x, Z_star,
+    updateDP_results <- updateDPParameters( H, p2, component_membership,
+                                            psbp_gamma_current, psbp_basis_matrix, z_star,
                                             gh, omegaC, num_pi2,
-                                            alpha_h, BCurr_x, WB_x )
+                                            alpha_h, psbp_beta_current, psbp_linear_predictor )
 
-    Gammacurr_x <- c(updateDP_results[[1]])
+    psbp_gamma_current <- c(updateDP_results[[1]])
     gh <- updateDP_results[[2]]
     alpha_h <- c(updateDP_results[[3]])
-    BCurr_x <- c(updateDP_results[[4]])
-    WB_x <- updateDP_results[[5]]
+    psbp_beta_current <- c(updateDP_results[[4]])
+    psbp_linear_predictor <- updateDP_results[[5]]
     num_pi2 <- c(updateDP_results[[6]])
 
 
-    ##### update Sigma, R
     respind <- which(responseType == "gamma")
 
     for(h in 1:H){
@@ -1621,13 +1679,11 @@ fit_bnpmccr <- function(
         D[[h]] <- diag(sqrt(diag(Sigma[[h]])))
 
       }else{
-        #diag(D[[h]]) <- sqrt(rinvgamma(m,(m+1)/2, scale=diag(invRCurr[[h]])/2))
         diag(D[[h]]) <- sqrt(1/rgamma(m,(m+1)/2, scale= 2/diag(invRCurr[[h]]) ))
 
-        #conti_ind <- which(responseType %in% c("Gaussian","gamma"))
-        Wmat[[h]] <- ZCurr[which(Z_ind==h),] %*% D[[h]]
+        Wmat[[h]] <- latent_z[which(component_membership==h),] %*% D[[h]]
         if (length(respind) > 0L) {
-          dpropor[which(Z_ind == h), respind] <- t(
+          dpropor[which(component_membership == h), respind] <- t(
             matrix(rep(diag(D[[h]])[respind], num_pi[h]), length(respind), num_pi[h])
           )
         }
@@ -1643,13 +1699,12 @@ fit_bnpmccr <- function(
         D[[h]] <- diag(sqrt(diag(Sigma[[h]])))
 
         if (length(respind) > 0L) {
-          dpropor[which(Z_ind == h), respind] <- dpropor[which(Z_ind == h), respind] * t(
+          dpropor[which(component_membership == h), respind] <- dpropor[which(component_membership == h), respind] * t(
             matrix(rep(1 / diag(D[[h]])[respind], num_pi[h]), length(respind), num_pi[h])
           )
         }
-        WD = Wmat[[h]] %*% diag(1/(diag(D[[h]])))
-        #ZCurr[which(Z_ind==h),-conti_ind] <- WD[,-conti_ind]
-        ZCurr[which(Z_ind==h),] <- WD
+        WD <- Wmat[[h]] %*% diag(1 / diag(D[[h]]))
+        latent_z[which(component_membership==h),] <- WD
       }
     }
 
@@ -1657,56 +1712,54 @@ fit_bnpmccr <- function(
 
     Rsave[[s]] <- matrix(unlist(RCurr), m*m, H)
 
-    ###### save values
-    #posterior_samples$zcurr[s,] <- c(ZCurr)
-    #posterior_samples$ztilde[s,] <- c(ZTilde)
-    posterior_samples$beta[s,]<- BCurr
-    posterior_samples$beta_x[s,] <- BCurr_x
-    #posterior_samples$Sigma[s,]<- Sigma
-    posterior_samples$gamma[s,]<- Gammacurr
-    #posterior_samples$gamma2[s,] <- Gammacurr_x
-    #posterior_samples$R[s,]<- RCurr
-    #posterior_samples$D[s,] <- diag(D)
+    posterior_samples$beta[s,]<- beta_current
+    posterior_samples$beta_x[s,] <- psbp_beta_current
+    posterior_samples$gamma[s,]<- gamma_current
     posterior_samples$g[s,] <- g
-    #posterior_samples$PI[s,] <- c(pi_prob)
     cutpointsave[[s]] <- cutPoint
     negparsave[[s]] <- negBinomPar
     gammaparsave[[s]] <- gammaAlpha
     posterior_samples$numPI[s,]<-num_pi
-    #posterior_samples$Rcurr[s,] <- c(RCurr[[which.max(num_pi)]])
     posterior_samples$d[s,] <- d
     posterior_samples$g_h[s,] <- gh
     posterior_samples$neg[s,] <- unlist(negBinomPar)
-    #posterior_samples$Zindex[s,] <- Z_ind
     posterior_samples$alpha_h[s,] <- alpha_h
-    # posterior_samples$beta_x2[s,] <- BCurrfixed
-
-    # for(h in 1:H){
-    #posterior_samples$fx[s,((h-1)*n + 1):(n*h)] <- W_x %*% BCurr_x[((h-1)*num_basis2+1): (h*num_basis2)]
-    #    posterior_samples$fx[s,((h-1)*n + 1):(n*h)] <- WB_x[,h]
-
-    # }
-
-    #for(k in 1:m){
-    #posterior_samples$f[s,((k-1)*n + 1):(n*k)] <- W %*% BCurr[((k-1)*(num_basis-1)+1): (k*(num_basis-1))] + aj[,k]
-    #WB1 <- W %*% BCurr[((k-1)*(num_basis-1)+1): (k*(num_basis-1))] + aj[,k]
-    #pf <- exp(WB1)/(1+exp(WB1))
-    #posterior_samples$f2[s,((k-1)*n + 1):(n*k)] <- pf/(1-pf)*negBinomPar[k]
-    #posterior_samples$f3[s,((k-1)*n + 1):(n*k)] <-( pf/(1-pf)^2)*negBinomPar[k]
-    # posterior_samples$f2[s,  ((k-1)*n*(1+ncol(X3)) + 1): ((k-1)*n*(1+ncol(X3)) + n)] <- W %*%  BCurr[((k-1)*((p1+1)*ncol(X3)+p1 ) + 1):((k-1)*((p1+1)*ncol(X3)+p1 ) + p1 )] + aj[,k]
-    #  for(iter3 in 1:ncol(X3)){
-    #    posterior_samples$f2[s, ((k-1)*n*(1+ncol(X3)) + 1 + n*(iter3)): ((k-1)*n*(1+ncol(X3))  + n*(iter3+1)) ] <- Wx[[iter3]] %*%  BCurr[ ((k-1)*((p1+1)*ncol(X3)+p1 ) + 1 + p1 + (p1+1)*(iter3-1)):((k-1)*((p1+1)*ncol(X3)+p1 ) + 1 + p1 + p1 + (p1+1)*(iter3-1) )]
-
-    #  }
 
 
-    # }
+
     if (isTRUE(verbose) && (s %% progress_every == 0L)) {
       message(sprintf("fit_bnpmccr: iteration %d / %d completed.", s, S))
     }
   }
-  #################
-  #Z_ind <- Z_ind
+
+  margin_labels <- paste0("margin", seq_len(m), "_", responseType)
+  additional_param_acceptance_rate <- rep(NA_real_, m)
+  additional_param_updated <- additional_param_proposal_total > 0
+  additional_param_acceptance_rate[additional_param_updated] <-
+    additional_param_accept_total[additional_param_updated] /
+    additional_param_proposal_total[additional_param_updated]
+  coefficient_acceptance_rate <- rep(NA_real_, m)
+  coefficient_updated <- coefficient_proposal_total > 0
+  coefficient_acceptance_rate[coefficient_updated] <-
+    coefficient_accept_total[coefficient_updated] /
+    coefficient_proposal_total[coefficient_updated]
+  ordinal_cutpoint_acceptance_rate <- rep(NA_real_, m)
+  ordinal_cutpoint_updated <- ordinal_cutpoint_proposal_total > 0
+  ordinal_cutpoint_acceptance_rate[ordinal_cutpoint_updated] <-
+    ordinal_cutpoint_accept_total[ordinal_cutpoint_updated] /
+    ordinal_cutpoint_proposal_total[ordinal_cutpoint_updated]
+  names(additional_param_proposal_sd) <- margin_labels
+  names(additional_param_accept_total) <- margin_labels
+  names(additional_param_proposal_total) <- margin_labels
+  names(additional_param_acceptance_rate) <- margin_labels
+  names(ordinal_cutpoint_proposal_sd) <- margin_labels
+  names(ordinal_cutpoint_accept_total) <- margin_labels
+  names(ordinal_cutpoint_proposal_total) <- margin_labels
+  names(ordinal_cutpoint_acceptance_rate) <- margin_labels
+  names(coefficient_proposal_var) <- margin_labels
+  names(coefficient_accept_total) <- margin_labels
+  names(coefficient_proposal_total) <- margin_labels
+  names(coefficient_acceptance_rate) <- margin_labels
 
   output <- list(
     B = posterior_samples$beta,
@@ -1728,20 +1781,70 @@ fit_bnpmccr <- function(
     var_z = var_z,
     dpropormat = dpropormat,
     acceptratio = acceptratio,
-    ordinal_cutpoint_proposal_sd = ordinal_cutpoint_proposal_sd,
-    ordinal_cutpoint_acceptance_rate = ifelse(
-      ordinal_cutpoint_proposal_total > 0,
-      ordinal_cutpoint_accept_total / ordinal_cutpoint_proposal_total,
-      NA_real_
-    ),
-    ordinal_cutpoint_accept_total = ordinal_cutpoint_accept_total,
-    ordinal_cutpoint_proposal_total = ordinal_cutpoint_proposal_total,
     covT = X,
-    predX = originalpredX,
-    Y = originalY,
+    predX = original_predictor_matrix,
+    Y = original_response_matrix,
     burnin = burnin,
     niter = niter,
-    responseType = responseType
+    responseType = responseType,
+    prior_settings = list(
+      gaussian_variance_prior_eps = gaussian_variance_prior_eps,
+      log_additional_param_prior_sd = log_additional_param_prior_sd,
+      ordinal_threshold_prior_sd = ordinal_threshold_prior_sd
+    ),
+    proposal_settings = list(
+      additional_parameter_families = c("gamma", "negative binomial"),
+      binomial_has_additional_parameter = FALSE,
+      adapt_additional_params = adapt_additional_params,
+      additional_param_adapt_batch = additional_param_adapt_batch,
+      gamma_additional_proposal_sd_init = gamma_additional_proposal_sd_init,
+      negbin_additional_proposal_sd_init = negbin_additional_proposal_sd_init,
+      gamma_additional_target_accept = gamma_additional_target_accept,
+      negbin_additional_target_accept = negbin_additional_target_accept,
+      additional_param_accept_tol = additional_param_accept_tol,
+      additional_param_adapt_log_step = additional_param_adapt_log_step,
+      additional_param_min_proposal_sd = additional_param_min_proposal_sd,
+      additional_param_max_proposal_sd = additional_param_max_proposal_sd,
+      ordinal_parameter_family = "ordinal cutpoints",
+      adapt_ordinal_cutpoint_proposals = adapt_ordinal_cutpoint_proposals,
+      ordinal_cutpoint_adapt_batch = ordinal_cutpoint_adapt_batch,
+      ordinal_cutpoint_adapt_delay = ordinal_cutpoint_adapt_delay,
+      ordinal_cutpoint_proposal_sd_init = ordinal_cutpoint_proposal_sd_init,
+      ordinal_cutpoint_target_accept = ordinal_cutpoint_target_accept,
+      ordinal_cutpoint_accept_tol = ordinal_cutpoint_accept_tol,
+      ordinal_cutpoint_adapt_log_step = ordinal_cutpoint_adapt_log_step,
+      ordinal_cutpoint_min_proposal_sd = ordinal_cutpoint_min_proposal_sd,
+      ordinal_cutpoint_max_proposal_sd = ordinal_cutpoint_max_proposal_sd,
+      coefficient_parameter_families = c("gamma", "binomial", "negative binomial"),
+      adapt_coefficient_proposals = adapt_coefficient_proposals,
+      coefficient_adapt_batch = coefficient_adapt_batch,
+      coefficient_adapt_delay = coefficient_adapt_delay,
+      coefficient_adapt_log_step = coefficient_adapt_log_step,
+      coefficient_proposal_var_min = coefficient_proposal_var_min,
+      coefficient_proposal_var_max = coefficient_proposal_var_max,
+      gamma_coefficient_proposal_var_init = gamma_coefficient_proposal_var_init,
+      binomial_coefficient_proposal_var_init = binomial_coefficient_proposal_var_init,
+      negbin_coefficient_proposal_var_init = negbin_coefficient_proposal_var_init,
+      gamma_coefficient_target_accept = gamma_coefficient_target_accept,
+      gamma_coefficient_accept_tol = gamma_coefficient_accept_tol,
+      binomial_coefficient_target_accept = binomial_coefficient_target_accept,
+      binomial_coefficient_accept_tol = binomial_coefficient_accept_tol,
+      negbin_coefficient_target_accept = negbin_coefficient_target_accept,
+      negbin_coefficient_accept_tol = negbin_coefficient_accept_tol,
+      negbin_coefficient_proposal_var_reset = negbin_coefficient_proposal_var_reset
+    ),
+    additional_param_proposal_sd = additional_param_proposal_sd,
+    additional_param_acceptance_rate = additional_param_acceptance_rate,
+    additional_param_accept_total = additional_param_accept_total,
+    additional_param_proposal_total = additional_param_proposal_total,
+    ordinal_cutpoint_proposal_sd = ordinal_cutpoint_proposal_sd,
+    ordinal_cutpoint_acceptance_rate = ordinal_cutpoint_acceptance_rate,
+    ordinal_cutpoint_accept_total = ordinal_cutpoint_accept_total,
+    ordinal_cutpoint_proposal_total = ordinal_cutpoint_proposal_total,
+    coefficient_proposal_var = coefficient_proposal_var,
+    coefficient_acceptance_rate = coefficient_acceptance_rate,
+    coefficient_accept_total = coefficient_accept_total,
+    coefficient_proposal_total = coefficient_proposal_total
   )
 
   if (!keep_burnin && burnin > 0L) {
