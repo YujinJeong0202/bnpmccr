@@ -238,6 +238,8 @@
 #'   additional-parameter proposal is used for them.
 #' @param additional_param_adapt_batch Batch size used to compute observed
 #'   acceptance rates for additional-parameter proposal adaptation.
+#' @param additional_param_adapt_delay Number of initial iterations kept at the
+#'   initial additional-parameter proposal scales before adaptation begins.
 #' @param gamma_additional_proposal_sd_init Initial log-scale random-walk
 #'   proposal standard deviation for gamma shape parameters.
 #' @param negbin_additional_proposal_sd_init Initial log-scale random-walk
@@ -325,6 +327,7 @@ fit_bnpmccr <- function(
     ordinal_cutpoint_max_proposal_sd = 2,
     adapt_additional_params = TRUE,
     additional_param_adapt_batch = 50L,
+    additional_param_adapt_delay = 300L,
     gamma_additional_proposal_sd_init = 0.2,
     negbin_additional_proposal_sd_init = 0.05,
     gamma_additional_target_accept = 0.35,
@@ -451,6 +454,11 @@ fit_bnpmccr <- function(
     stop("`additional_param_adapt_batch` must be a positive scalar.", call. = FALSE)
   }
   additional_param_adapt_batch <- as.integer(additional_param_adapt_batch)
+  if (!is.numeric(additional_param_adapt_delay) || length(additional_param_adapt_delay) != 1L ||
+      !is.finite(additional_param_adapt_delay) || additional_param_adapt_delay < 0) {
+    stop("`additional_param_adapt_delay` must be a non-negative scalar.", call. = FALSE)
+  }
+  additional_param_adapt_delay <- as.integer(additional_param_adapt_delay)
   if (!is.numeric(gamma_additional_proposal_sd_init) || length(gamma_additional_proposal_sd_init) != 1L ||
       !is.finite(gamma_additional_proposal_sd_init) || gamma_additional_proposal_sd_init <= 0) {
     stop("`gamma_additional_proposal_sd_init` must be a positive finite scalar.", call. = FALSE)
@@ -1225,8 +1233,16 @@ fit_bnpmccr <- function(
           additional_param_accept_count[k] <- additional_param_accept_count[k] + 1
           additional_param_accept_total[k] <- additional_param_accept_total[k] + 1
         }
+        if (isTRUE(adapt_additional_params) && additional_param_adapt_delay > 0L && s == additional_param_adapt_delay) {
+          additional_param_accept_count[k] <- 0
+        }
         current_additional_param_batch <- if (isTRUE(adapt_additional_params)) {
-          adaptation_batch_size(s, burnin, additional_param_adapt_batch)
+          adaptation_batch_size(
+            iteration = s,
+            burnin = burnin,
+            batch_size = additional_param_adapt_batch,
+            start_iteration = additional_param_adapt_delay + 1L
+          )
         } else {
           0L
         }
@@ -1577,8 +1593,20 @@ fit_bnpmccr <- function(
             additional_param_accept_count[k] <- additional_param_accept_count[k] + 1
             additional_param_accept_total[k] <- additional_param_accept_total[k] + 1
           }
+          if (isTRUE(adapt_additional_params) &&
+              additional_param_adapt_delay > 0L &&
+              s == additional_param_adapt_delay) {
+            additional_param_accept_count[k] <- 0L
+            additional_param_accept_total[k] <- 0L
+            additional_param_proposal_total[k] <- 0L
+          }
           current_additional_param_batch <- if (isTRUE(adapt_additional_params)) {
-            adaptation_batch_size(s, burnin, additional_param_adapt_batch)
+            adaptation_batch_size(
+              iteration = s,
+              burnin = burnin,
+              batch_size = additional_param_adapt_batch,
+              start_iteration = additional_param_adapt_delay + 1L
+            )
           } else {
             0L
           }
@@ -1650,7 +1678,7 @@ fit_bnpmccr <- function(
       num_pi[h] <- sum(component_membership==h)
     }
 
-
+    z_star <- matrix(NA_real_, n, max(H - 1L, 0L))
     z_star <- update_Z_star(component_membership, psbp_linear_predictor, z_star, alpha_h, H)
 
     updateDP_results <- updateDPParameters( H, p2, component_membership,
@@ -1797,6 +1825,7 @@ fit_bnpmccr <- function(
       binomial_has_additional_parameter = FALSE,
       adapt_additional_params = adapt_additional_params,
       additional_param_adapt_batch = additional_param_adapt_batch,
+      additional_param_adapt_delay = additional_param_adapt_delay,
       gamma_additional_proposal_sd_init = gamma_additional_proposal_sd_init,
       negbin_additional_proposal_sd_init = negbin_additional_proposal_sd_init,
       gamma_additional_target_accept = gamma_additional_target_accept,

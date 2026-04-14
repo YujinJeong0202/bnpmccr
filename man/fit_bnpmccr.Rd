@@ -37,6 +37,7 @@ fit_bnpmccr(
   ordinal_cutpoint_max_proposal_sd = 2,
   adapt_additional_params = TRUE,
   additional_param_adapt_batch = 50L,
+  additional_param_adapt_delay = 300L,
   gamma_additional_proposal_sd_init = 0.2,
   negbin_additional_proposal_sd_init = 0.05,
   gamma_additional_target_accept = 0.35,
@@ -149,6 +150,9 @@ additional-parameter proposal is used for them.}
 
 \item{additional_param_adapt_batch}{Batch size used to compute observed
 acceptance rates for additional-parameter proposal adaptation.}
+
+\item{additional_param_adapt_delay}{Number of initial iterations kept at the
+initial additional-parameter proposal scales before adaptation begins.}
 
 \item{gamma_additional_proposal_sd_init}{Initial log-scale random-walk
 proposal standard deviation for gamma shape parameters.}
