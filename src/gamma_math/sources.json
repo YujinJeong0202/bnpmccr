@@ -1,0 +1,92 @@
+[
+  {
+    "local_file": "bd0.inc",
+    "upstream_file": "bd0.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/bd0.c",
+    "sha256": "4016594564b71a33fb1cccccf821e1e740e9d1860c65504ce0068ca4e9fbc744"
+  },
+  {
+    "local_file": "chebyshev.inc",
+    "upstream_file": "chebyshev.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/chebyshev.c",
+    "sha256": "3eb2d6dbee5d64dead36c3708c779e281ce3db8caa04d387389f7161c2e65dc4"
+  },
+  {
+    "local_file": "dgamma.inc",
+    "upstream_file": "dgamma.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/dgamma.c",
+    "sha256": "688891b27fd72a3f196c0de1d45d05d4ed6c43b9418aa506a5744e3731d3dd9d"
+  },
+  {
+    "local_file": "dnorm.inc",
+    "upstream_file": "dnorm.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/dnorm.c",
+    "sha256": "c58a286891465f3260ac0d7da36710fdc46b57219e7dc70542e0f95379b7f495"
+  },
+  {
+    "local_file": "dpois.inc",
+    "upstream_file": "dpois.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/dpois.c",
+    "sha256": "a59ca7b10dbd515f4f311752477e7124a5d31375f8d3a23ff088f3ad07ddc412"
+  },
+  {
+    "local_file": "fmax2.inc",
+    "upstream_file": "fmax2.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/fmax2.c",
+    "sha256": "407a4dcc60c47132482a9fbd0d99830e6fa848a1cd6fed6af456da1f0f8cde50"
+  },
+  {
+    "local_file": "fmin2.inc",
+    "upstream_file": "fmin2.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/fmin2.c",
+    "sha256": "8b905f07c18fae0c8940e8e281d2562bfd8b4e6ab5e77db32e0c378bff05ffbb"
+  },
+  {
+    "local_file": "gamma.inc",
+    "upstream_file": "gamma.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/gamma.c",
+    "sha256": "ddd34482a257a9ae9c5adabf8d5cc8e0c20d89c62831022d7d7569e281d51860"
+  },
+  {
+    "local_file": "lgamma.inc",
+    "upstream_file": "lgamma.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/lgamma.c",
+    "sha256": "d20f890d4f376b596390f0b53cfa1b078c51064120cf76a046685d67082fbb2e"
+  },
+  {
+    "local_file": "lgammacor.inc",
+    "upstream_file": "lgammacor.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/lgammacor.c",
+    "sha256": "4ea1eae957cb9c16c1f292324d453a052ce8a3be99675b6f0508cbeb403965b5"
+  },
+  {
+    "local_file": "pgamma.inc",
+    "upstream_file": "pgamma.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/pgamma.c",
+    "sha256": "68c75e333a6979a1edffad17ab99263f0d1725bb0f0fad4a224dd6402942a262"
+  },
+  {
+    "local_file": "pnorm.inc",
+    "upstream_file": "pnorm.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/pnorm.c",
+    "sha256": "01d86add6dd5c272852559603f11ae504533c2b4a798d2be5cc88027e7a4c873"
+  },
+  {
+    "local_file": "qnorm.inc",
+    "upstream_file": "qnorm.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/qnorm.c",
+    "sha256": "c38699b57a332eebd4989e810d3572d5c906e8135685835b6091cd60320e016e"
+  },
+  {
+    "local_file": "stirlerr.inc",
+    "upstream_file": "stirlerr.c",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/stirlerr.c",
+    "sha256": "e62848cfccfb63aa232564b941d41ec039243621c62dab40a200c768a57df334"
+  },
+  {
+    "local_file": "dpq.h",
+    "upstream_file": "dpq.h",
+    "url": "https://svn.r-project.org/R/tags/R-4-5-0/src/nmath/dpq.h",
+    "sha256": "a0866cd69535bd1d2c6cc8a03f9e98be4d66a4367d3da08e1c4a88b026c3b922"
+  }
+]

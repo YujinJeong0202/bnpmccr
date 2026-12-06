@@ -6,10 +6,11 @@
 arma::mat updateZCurrGamma2(
   const arma::mat& Y,
   const arma::mat& WB,
-  arma::mat&       ZCurr,
+  const arma::mat& ZCurr,
   const arma::vec& gammaAlpha,
   int              countgamma,
-  int              k
+  int              k,
+  SEXP             opt2_cache
 );
 
 #endif // UPDATEZCURRGAMMA2_H

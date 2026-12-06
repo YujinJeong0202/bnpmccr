@@ -11,292 +11,740 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// sampleGammaCpp2
-Rcpp::IntegerVector sampleGammaCpp2(Rcpp::IntegerVector Gammacurr, const arma::mat& totalW, const arma::mat& Xmat, const arma::mat& W, const arma::mat& blockPriorInv, const arma::vec& d, const arma::mat& Y, const arma::mat& ZTilde, Rcpp::CharacterVector responseType, const arma::vec& g, int num_basis, int p, int k, int start, int end, double omegaM, const arma::vec& Rh, const arma::vec& zeta);
-RcppExport SEXP _bnpmccr_sampleGammaCpp2(SEXP GammacurrSEXP, SEXP totalWSEXP, SEXP XmatSEXP, SEXP WSEXP, SEXP blockPriorInvSEXP, SEXP dSEXP, SEXP YSEXP, SEXP ZTildeSEXP, SEXP responseTypeSEXP, SEXP gSEXP, SEXP num_basisSEXP, SEXP pSEXP, SEXP kSEXP, SEXP startSEXP, SEXP endSEXP, SEXP omegaMSEXP, SEXP RhSEXP, SEXP zetaSEXP) {
+// marginalKnotVersion
+std::string marginalKnotVersion();
+RcppExport SEXP _bnpmccr_marginalKnotVersion() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type Gammacurr(GammacurrSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type totalW(totalWSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type Xmat(XmatSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type W(WSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type blockPriorInv(blockPriorInvSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type d(dSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type ZTilde(ZTildeSEXP);
-    Rcpp::traits::input_parameter< Rcpp::CharacterVector >::type responseType(responseTypeSEXP);
+    rcpp_result_gen = Rcpp::wrap(marginalKnotVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// gaussianKnotSwapControl
+Rcpp::List gaussianKnotSwapControl(int steps, double two_prob, bool verify, bool record);
+RcppExport SEXP _bnpmccr_gaussianKnotSwapControl(SEXP stepsSEXP, SEXP two_probSEXP, SEXP verifySEXP, SEXP recordSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type steps(stepsSEXP);
+    Rcpp::traits::input_parameter< double >::type two_prob(two_probSEXP);
+    Rcpp::traits::input_parameter< bool >::type verify(verifySEXP);
+    Rcpp::traits::input_parameter< bool >::type record(recordSEXP);
+    rcpp_result_gen = Rcpp::wrap(gaussianKnotSwapControl(steps, two_prob, verify, record));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gaussianKnotSwapInfo
+Rcpp::List gaussianKnotSwapInfo();
+RcppExport SEXP _bnpmccr_gaussianKnotSwapInfo() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(gaussianKnotSwapInfo());
+    return rcpp_result_gen;
+END_RCPP
+}
+// gaussianKnotBlockControl
+Rcpp::List gaussianKnotBlockControl(int every, int max_knots, int predictor_block, bool verify, bool record);
+RcppExport SEXP _bnpmccr_gaussianKnotBlockControl(SEXP everySEXP, SEXP max_knotsSEXP, SEXP predictor_blockSEXP, SEXP verifySEXP, SEXP recordSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type every(everySEXP);
+    Rcpp::traits::input_parameter< int >::type max_knots(max_knotsSEXP);
+    Rcpp::traits::input_parameter< int >::type predictor_block(predictor_blockSEXP);
+    Rcpp::traits::input_parameter< bool >::type verify(verifySEXP);
+    Rcpp::traits::input_parameter< bool >::type record(recordSEXP);
+    rcpp_result_gen = Rcpp::wrap(gaussianKnotBlockControl(every, max_knots, predictor_block, verify, record));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gaussianKnotBlockInfo
+Rcpp::List gaussianKnotBlockInfo();
+RcppExport SEXP _bnpmccr_gaussianKnotBlockInfo() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(gaussianKnotBlockInfo());
+    return rcpp_result_gen;
+END_RCPP
+}
+// optimization10Version
+std::string optimization10Version();
+RcppExport SEXP _bnpmccr_optimization10Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(optimization10Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// optimization11Version
+std::string optimization11Version();
+RcppExport SEXP _bnpmccr_optimization11Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(optimization11Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// binomialMalaScoreCheck
+List binomialMalaScoreCheck(const arma::vec& y, const arma::vec& eta, double trials, const arma::vec& mu, const arma::vec& sd);
+RcppExport SEXP _bnpmccr_binomialMalaScoreCheck(SEXP ySEXP, SEXP etaSEXP, SEXP trialsSEXP, SEXP muSEXP, SEXP sdSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type eta(etaSEXP);
+    Rcpp::traits::input_parameter< double >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type sd(sdSEXP);
+    rcpp_result_gen = Rcpp::wrap(binomialMalaScoreCheck(y, eta, trials, mu, sd));
+    return rcpp_result_gen;
+END_RCPP
+}
+// binomialMalaMetricCheck
+List binomialMalaMetricCheck(const arma::mat& U, const arma::vec& scale, const IntegerVector& pivot, const arma::vec& v, const arma::vec& b, const arma::vec& proposed, const arma::vec& g, const arma::vec& gp, double epsilon);
+RcppExport SEXP _bnpmccr_binomialMalaMetricCheck(SEXP USEXP, SEXP scaleSEXP, SEXP pivotSEXP, SEXP vSEXP, SEXP bSEXP, SEXP proposedSEXP, SEXP gSEXP, SEXP gpSEXP, SEXP epsilonSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type U(USEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type scale(scaleSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type pivot(pivotSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type v(vSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type b(bSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type proposed(proposedSEXP);
     Rcpp::traits::input_parameter< const arma::vec& >::type g(gSEXP);
-    Rcpp::traits::input_parameter< int >::type num_basis(num_basisSEXP);
-    Rcpp::traits::input_parameter< int >::type p(pSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    Rcpp::traits::input_parameter< int >::type start(startSEXP);
-    Rcpp::traits::input_parameter< int >::type end(endSEXP);
-    Rcpp::traits::input_parameter< double >::type omegaM(omegaMSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type Rh(RhSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type zeta(zetaSEXP);
-    rcpp_result_gen = Rcpp::wrap(sampleGammaCpp2(Gammacurr, totalW, Xmat, W, blockPriorInv, d, Y, ZTilde, responseType, g, num_basis, p, k, start, end, omegaM, Rh, zeta));
+    Rcpp::traits::input_parameter< const arma::vec& >::type gp(gpSEXP);
+    Rcpp::traits::input_parameter< double >::type epsilon(epsilonSEXP);
+    rcpp_result_gen = Rcpp::wrap(binomialMalaMetricCheck(U, scale, pivot, v, b, proposed, g, gp, epsilon));
     return rcpp_result_gen;
 END_RCPP
 }
-// updateDiffLike
-List updateDiffLike(const Rcpp::List& RCurr, const IntegerVector& Z_ind, const arma::mat& ZCurr, const int k, const arma::vec& TUProp, const arma::vec& TLProp, const arma::mat& TU, const arma::mat& TL);
-RcppExport SEXP _bnpmccr_updateDiffLike(SEXP RCurrSEXP, SEXP Z_indSEXP, SEXP ZCurrSEXP, SEXP kSEXP, SEXP TUPropSEXP, SEXP TLPropSEXP, SEXP TUSEXP, SEXP TLSEXP) {
+// marginalMalaScoreCheck
+List marginalMalaScoreCheck(const arma::vec& y, const arma::vec& eta, double parameter, const arma::vec& mu, const arma::vec& sd, std::string family);
+RcppExport SEXP _bnpmccr_marginalMalaScoreCheck(SEXP ySEXP, SEXP etaSEXP, SEXP parameterSEXP, SEXP muSEXP, SEXP sdSEXP, SEXP familySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Rcpp::List& >::type RCurr(RCurrSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const int >::type k(kSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type TUProp(TUPropSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type TLProp(TLPropSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TU(TUSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TL(TLSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateDiffLike(RCurr, Z_ind, ZCurr, k, TUProp, TLProp, TU, TL));
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type eta(etaSEXP);
+    Rcpp::traits::input_parameter< double >::type parameter(parameterSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type sd(sdSEXP);
+    Rcpp::traits::input_parameter< std::string >::type family(familySEXP);
+    rcpp_result_gen = Rcpp::wrap(marginalMalaScoreCheck(y, eta, parameter, mu, sd, family));
     return rcpp_result_gen;
 END_RCPP
 }
-// compute_Rh
-NumericVector compute_Rh(List invRCurr, IntegerVector Z_ind, int k);
-RcppExport SEXP _bnpmccr_compute_Rh(SEXP invRCurrSEXP, SEXP Z_indSEXP, SEXP kSEXP) {
+// c4NumericsVersion
+std::string c4NumericsVersion();
+RcppExport SEXP _bnpmccr_c4NumericsVersion() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< List >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< IntegerVector >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(compute_Rh(invRCurr, Z_ind, k));
+    rcpp_result_gen = Rcpp::wrap(c4NumericsVersion());
     return rcpp_result_gen;
 END_RCPP
 }
-// compute_zeta
-NumericVector compute_zeta(NumericMatrix ZCurr, List invRCurr, IntegerVector Z_ind, int k);
-RcppExport SEXP _bnpmccr_compute_zeta(SEXP ZCurrSEXP, SEXP invRCurrSEXP, SEXP Z_indSEXP, SEXP kSEXP) {
+// gammaParallelInfo
+Rcpp::List gammaParallelInfo(int requested, int n);
+RcppExport SEXP _bnpmccr_gammaParallelInfo(SEXP requestedSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< NumericMatrix >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< List >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< IntegerVector >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(compute_zeta(ZCurr, invRCurr, Z_ind, k));
+    Rcpp::traits::input_parameter< int >::type requested(requestedSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(gammaParallelInfo(requested, n));
     return rcpp_result_gen;
 END_RCPP
 }
-// computeZetaGamma
-NumericVector computeZetaGamma(const NumericMatrix& ZCurr, const IntegerVector& Z_ind, const List& invRCurr, int k);
-RcppExport SEXP _bnpmccr_computeZetaGamma(SEXP ZCurrSEXP, SEXP Z_indSEXP, SEXP invRCurrSEXP, SEXP kSEXP) {
+// nativeJointTransportVersion
+std::string nativeJointTransportVersion();
+RcppExport SEXP _bnpmccr_nativeJointTransportVersion() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< const List& >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(computeZetaGamma(ZCurr, Z_ind, invRCurr, k));
+    rcpp_result_gen = Rcpp::wrap(nativeJointTransportVersion());
     return rcpp_result_gen;
 END_RCPP
 }
-// computeZetaGamma2
-NumericVector computeZetaGamma2(const NumericMatrix& ZCurr, const IntegerVector& Z_ind, const List& invRCurr, int k);
-RcppExport SEXP _bnpmccr_computeZetaGamma2(SEXP ZCurrSEXP, SEXP Z_indSEXP, SEXP invRCurrSEXP, SEXP kSEXP) {
+// jointTransportMapTest
+List jointTransportMapTest(const arma::mat& Z, const arma::vec& gaussian_proposed, const arma::mat& lower, const arma::mat& upper, const List& correlations, const IntegerVector& labels, bool reverse);
+RcppExport SEXP _bnpmccr_jointTransportMapTest(SEXP ZSEXP, SEXP gaussian_proposedSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP correlationsSEXP, SEXP labelsSEXP, SEXP reverseSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< const List& >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(computeZetaGamma2(ZCurr, Z_ind, invRCurr, k));
+    Rcpp::traits::input_parameter< const arma::mat& >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type gaussian_proposed(gaussian_proposedSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type lower(lowerSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type upper(upperSEXP);
+    Rcpp::traits::input_parameter< const List& >::type correlations(correlationsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type labels(labelsSEXP);
+    Rcpp::traits::input_parameter< bool >::type reverse(reverseSEXP);
+    rcpp_result_gen = Rcpp::wrap(jointTransportMapTest(Z, gaussian_proposed, lower, upper, correlations, labels, reverse));
     return rcpp_result_gen;
 END_RCPP
 }
-// computeZetaAndZeta2
-List computeZetaAndZeta2(const NumericMatrix& ZCurr, const List& invRCurr, const IntegerVector& Z_ind, int k);
-RcppExport SEXP _bnpmccr_computeZetaAndZeta2(SEXP ZCurrSEXP, SEXP invRCurrSEXP, SEXP Z_indSEXP, SEXP kSEXP) {
+// nativeCorrelationCreate
+SEXP nativeCorrelationCreate();
+RcppExport SEXP _bnpmccr_nativeCorrelationCreate() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const List& >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(computeZetaAndZeta2(ZCurr, invRCurr, Z_ind, k));
+    rcpp_result_gen = Rcpp::wrap(nativeCorrelationCreate());
     return rcpp_result_gen;
 END_RCPP
 }
-// update_Z_star
-NumericMatrix update_Z_star(IntegerVector Z_ind, NumericMatrix WB_x, NumericMatrix Z_star, NumericVector alpha_h, int H);
-RcppExport SEXP _bnpmccr_update_Z_star(SEXP Z_indSEXP, SEXP WB_xSEXP, SEXP Z_starSEXP, SEXP alpha_hSEXP, SEXP HSEXP) {
+// nativeCorrelationInfo
+List nativeCorrelationInfo(SEXP handle);
+RcppExport SEXP _bnpmccr_nativeCorrelationInfo(SEXP handleSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< IntegerVector >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type WB_x(WB_xSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type Z_star(Z_starSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type alpha_h(alpha_hSEXP);
-    Rcpp::traits::input_parameter< int >::type H(HSEXP);
-    rcpp_result_gen = Rcpp::wrap(update_Z_star(Z_ind, WB_x, Z_star, alpha_h, H));
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeCorrelationInfo(handle));
     return rcpp_result_gen;
 END_RCPP
 }
-// updateZCurr_binom
-arma::mat updateZCurr_binom(const Rcpp::List& RCurr, const arma::ivec& Z_ind, arma::mat ZCurr, const int k, const arma::mat& TL, const arma::mat& TU);
-RcppExport SEXP _bnpmccr_updateZCurr_binom(SEXP RCurrSEXP, SEXP Z_indSEXP, SEXP ZCurrSEXP, SEXP kSEXP, SEXP TLSEXP, SEXP TUSEXP) {
+// nativeMarginalSwapVersion
+std::string nativeMarginalSwapVersion();
+RcppExport SEXP _bnpmccr_nativeMarginalSwapVersion() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Rcpp::List& >::type RCurr(RCurrSEXP);
-    Rcpp::traits::input_parameter< const arma::ivec& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const int >::type k(kSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TL(TLSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TU(TUSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateZCurr_binom(RCurr, Z_ind, ZCurr, k, TL, TU));
+    rcpp_result_gen = Rcpp::wrap(nativeMarginalSwapVersion());
     return rcpp_result_gen;
 END_RCPP
 }
-// updateZCurrGamma2
-arma::mat updateZCurrGamma2(const arma::mat& Y, const arma::mat& WB, arma::mat& ZCurr, const arma::vec& gammaAlpha, int countgamma, int k);
-RcppExport SEXP _bnpmccr_updateZCurrGamma2(SEXP YSEXP, SEXP WBSEXP, SEXP ZCurrSEXP, SEXP gammaAlphaSEXP, SEXP countgammaSEXP, SEXP kSEXP) {
+// nativeMarginalSwapInfo
+List nativeMarginalSwapInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeMarginalSwapInfo(SEXP tokenSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const arma::mat& >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type WB(WBSEXP);
-    Rcpp::traits::input_parameter< arma::mat& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type gammaAlpha(gammaAlphaSEXP);
-    Rcpp::traits::input_parameter< int >::type countgamma(countgammaSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateZCurrGamma2(Y, WB, ZCurr, gammaAlpha, countgamma, k));
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeMarginalSwapInfo(token));
     return rcpp_result_gen;
 END_RCPP
 }
-// updateCoefficients2
-Rcpp::List updateCoefficients2(const int k, const std::string responseType, const arma::vec& d, arma::mat& ZCurr, const arma::mat& WB, const Rcpp::List& invRCurr, const arma::ivec& Z_ind, const arma::vec& Gammacurr, const int start, const int end, const arma::mat& totalW, const arma::mat& Xmat, const int p, const int num_basis, const arma::vec& g, const arma::mat& blockPriorInv, const arma::vec& Rh, const arma::mat& Y, arma::mat var_z, const arma::mat& W, const arma::vec& newGamma, const arma::mat& Wgammastar, int countgamma, const arma::vec& gammaAlpha, int countnegbinom, const arma::vec& negBinomPar, int countbinom, const arma::vec& nTrial, const Rcpp::List& RCurr, const arma::mat& dpropormat, const int s);
-RcppExport SEXP _bnpmccr_updateCoefficients2(SEXP kSEXP, SEXP responseTypeSEXP, SEXP dSEXP, SEXP ZCurrSEXP, SEXP WBSEXP, SEXP invRCurrSEXP, SEXP Z_indSEXP, SEXP GammacurrSEXP, SEXP startSEXP, SEXP endSEXP, SEXP totalWSEXP, SEXP XmatSEXP, SEXP pSEXP, SEXP num_basisSEXP, SEXP gSEXP, SEXP blockPriorInvSEXP, SEXP RhSEXP, SEXP YSEXP, SEXP var_zSEXP, SEXP WSEXP, SEXP newGammaSEXP, SEXP WgammastarSEXP, SEXP countgammaSEXP, SEXP gammaAlphaSEXP, SEXP countnegbinomSEXP, SEXP negBinomParSEXP, SEXP countbinomSEXP, SEXP nTrialSEXP, SEXP RCurrSEXP, SEXP dpropormatSEXP, SEXP sSEXP) {
+// nativeGaussianBridgeVersion
+std::string nativeGaussianBridgeVersion();
+RcppExport SEXP _bnpmccr_nativeGaussianBridgeVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianBridgeVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGaussianBridgeInfo
+List nativeGaussianBridgeInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeGaussianBridgeInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianBridgeInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGaussianTemperedVersion
+std::string nativeGaussianTemperedVersion();
+RcppExport SEXP _bnpmccr_nativeGaussianTemperedVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianTemperedVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGaussianTemperedInfo
+List nativeGaussianTemperedInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeGaussianTemperedInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianTemperedInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGaussianMixtureVersion
+std::string nativeGaussianMixtureVersion();
+RcppExport SEXP _bnpmccr_nativeGaussianMixtureVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianMixtureVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGaussianMixtureInfo
+List nativeGaussianMixtureInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeGaussianMixtureInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeGaussianMixtureInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGammaCreate
+SEXP nativeGammaCreate(Environment frame);
+RcppExport SEXP _bnpmccr_nativeGammaCreate(SEXP frameSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Environment >::type frame(frameSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeGammaCreate(frame));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGammaInfo
+List nativeGammaInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeGammaInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeGammaInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeGammaInterceptExtraVersion
+std::string nativeGammaInterceptExtraVersion();
+RcppExport SEXP _bnpmccr_nativeGammaInterceptExtraVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeGammaInterceptExtraVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeCountGuidedVersion
+std::string nativeCountGuidedVersion();
+RcppExport SEXP _bnpmccr_nativeCountGuidedVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeCountGuidedVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeCountsCreate
+SEXP nativeCountsCreate(Environment frame);
+RcppExport SEXP _bnpmccr_nativeCountsCreate(SEXP frameSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Environment >::type frame(frameSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeCountsCreate(frame));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeCountsInfo
+List nativeCountsInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeCountsInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeCountsInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeConjugateCreate
+SEXP nativeConjugateCreate(Environment frame);
+RcppExport SEXP _bnpmccr_nativeConjugateCreate(SEXP frameSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Environment >::type frame(frameSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeConjugateCreate(frame));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeConjugateInfo
+List nativeConjugateInfo(SEXP token);
+RcppExport SEXP _bnpmccr_nativeConjugateInfo(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeConjugateInfo(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativePsbpCreate
+SEXP nativePsbpCreate(Environment frame);
+RcppExport SEXP _bnpmccr_nativePsbpCreate(SEXP frameSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Environment >::type frame(frameSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativePsbpCreate(frame));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativePsbpInfo
+List nativePsbpInfo(SEXP handle);
+RcppExport SEXP _bnpmccr_nativePsbpInfo(SEXP handleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativePsbpInfo(handle));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeSamplerVersion
+std::string nativeSamplerVersion();
+RcppExport SEXP _bnpmccr_nativeSamplerVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(nativeSamplerVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// nativeSamplerRun
+List nativeSamplerRun(Environment frame);
+RcppExport SEXP _bnpmccr_nativeSamplerRun(SEXP frameSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const int >::type k(kSEXP);
-    Rcpp::traits::input_parameter< const std::string >::type responseType(responseTypeSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type d(dSEXP);
-    Rcpp::traits::input_parameter< arma::mat& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type WB(WBSEXP);
-    Rcpp::traits::input_parameter< const Rcpp::List& >::type invRCurr(invRCurrSEXP);
-    Rcpp::traits::input_parameter< const arma::ivec& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type Gammacurr(GammacurrSEXP);
-    Rcpp::traits::input_parameter< const int >::type start(startSEXP);
-    Rcpp::traits::input_parameter< const int >::type end(endSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type totalW(totalWSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type Xmat(XmatSEXP);
-    Rcpp::traits::input_parameter< const int >::type p(pSEXP);
-    Rcpp::traits::input_parameter< const int >::type num_basis(num_basisSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type g(gSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type blockPriorInv(blockPriorInvSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type Rh(RhSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type var_z(var_zSEXP);
+    Rcpp::traits::input_parameter< Environment >::type frame(frameSEXP);
+    rcpp_result_gen = Rcpp::wrap(nativeSamplerRun(frame));
+    return rcpp_result_gen;
+END_RCPP
+}
+// createOptimizationCache
+SEXP createOptimizationCache();
+RcppExport SEXP _bnpmccr_createOptimizationCache() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(createOptimizationCache());
+    return rcpp_result_gen;
+END_RCPP
+}
+// createCorrelationPreparationCache
+SEXP createCorrelationPreparationCache();
+RcppExport SEXP _bnpmccr_createCorrelationPreparationCache() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(createCorrelationPreparationCache());
+    return rcpp_result_gen;
+END_RCPP
+}
+// releaseMarginMoments
+void releaseMarginMoments(SEXP token);
+RcppExport SEXP _bnpmccr_releaseMarginMoments(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    releaseMarginMoments(token);
+    return R_NilValue;
+END_RCPP
+}
+// coefficientMHOptimizationVersion
+std::string coefficientMHOptimizationVersion();
+RcppExport SEXP _bnpmccr_coefficientMHOptimizationVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(coefficientMHOptimizationVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// opt7TimingStart
+void opt7TimingStart(bool enabled);
+RcppExport SEXP _bnpmccr_opt7TimingStart(SEXP enabledSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< bool >::type enabled(enabledSEXP);
+    opt7TimingStart(enabled);
+    return R_NilValue;
+END_RCPP
+}
+// opt7TimingEnter
+void opt7TimingEnter(std::string label);
+RcppExport SEXP _bnpmccr_opt7TimingEnter(SEXP labelSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< std::string >::type label(labelSEXP);
+    opt7TimingEnter(label);
+    return R_NilValue;
+END_RCPP
+}
+// opt7TimingExit
+void opt7TimingExit();
+RcppExport SEXP _bnpmccr_opt7TimingExit() {
+BEGIN_RCPP
+    opt7TimingExit();
+    return R_NilValue;
+END_RCPP
+}
+// opt7TimingFinish
+void opt7TimingFinish(bool complete);
+RcppExport SEXP _bnpmccr_opt7TimingFinish(SEXP completeSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< bool >::type complete(completeSEXP);
+    opt7TimingFinish(complete);
+    return R_NilValue;
+END_RCPP
+}
+// opt7TimingSnapshot
+Rcpp::List opt7TimingSnapshot();
+RcppExport SEXP _bnpmccr_opt7TimingSnapshot() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(opt7TimingSnapshot());
+    return rcpp_result_gen;
+END_RCPP
+}
+// optimization8Version
+std::string optimization8Version();
+RcppExport SEXP _bnpmccr_optimization8Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(optimization8Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// optimization9Version
+std::string optimization9Version();
+RcppExport SEXP _bnpmccr_optimization9Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(optimization9Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// createPriorDesignOpt9
+SEXP createPriorDesignOpt9(const arma::mat& W, int stride);
+RcppExport SEXP _bnpmccr_createPriorDesignOpt9(SEXP WSEXP, SEXP strideSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const arma::mat& >::type W(WSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type newGamma(newGammaSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type Wgammastar(WgammastarSEXP);
-    Rcpp::traits::input_parameter< int >::type countgamma(countgammaSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type gammaAlpha(gammaAlphaSEXP);
-    Rcpp::traits::input_parameter< int >::type countnegbinom(countnegbinomSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type negBinomPar(negBinomParSEXP);
-    Rcpp::traits::input_parameter< int >::type countbinom(countbinomSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type nTrial(nTrialSEXP);
-    Rcpp::traits::input_parameter< const Rcpp::List& >::type RCurr(RCurrSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type dpropormat(dpropormatSEXP);
-    Rcpp::traits::input_parameter< const int >::type s(sSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateCoefficients2(k, responseType, d, ZCurr, WB, invRCurr, Z_ind, Gammacurr, start, end, totalW, Xmat, p, num_basis, g, blockPriorInv, Rh, Y, var_z, W, newGamma, Wgammastar, countgamma, gammaAlpha, countnegbinom, negBinomPar, countbinom, nTrial, RCurr, dpropormat, s));
+    Rcpp::traits::input_parameter< int >::type stride(strideSEXP);
+    rcpp_result_gen = Rcpp::wrap(createPriorDesignOpt9(W, stride));
     return rcpp_result_gen;
 END_RCPP
 }
-// rmvnorm_sample
-arma::vec rmvnorm_sample(const arma::vec& mean, const arma::mat& sigma);
-RcppExport SEXP _bnpmccr_rmvnorm_sample(SEXP meanSEXP, SEXP sigmaSEXP) {
+// knotLogPriorCpp
+Rcpp::NumericVector knotLogPriorCpp(double omega, int L, Rcpp::IntegerVector counts);
+RcppExport SEXP _bnpmccr_knotLogPriorCpp(SEXP omegaSEXP, SEXP LSEXP, SEXP countsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const arma::vec& >::type mean(meanSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type sigma(sigmaSEXP);
-    rcpp_result_gen = Rcpp::wrap(rmvnorm_sample(mean, sigma));
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    Rcpp::traits::input_parameter< int >::type L(LSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type counts(countsSEXP);
+    rcpp_result_gen = Rcpp::wrap(knotLogPriorCpp(omega, L, counts));
     return rcpp_result_gen;
 END_RCPP
 }
-// updateDPParameters
-Rcpp::List updateDPParameters(int H, int p2, Rcpp::IntegerVector Z_ind, arma::vec Gammacurr_x, arma::mat W_x, arma::mat Z_star, arma::vec gh, double omegaC, arma::ivec num_pi2, arma::vec alpha_h, arma::vec BCurr_x, arma::mat WB_x);
-RcppExport SEXP _bnpmccr_updateDPParameters(SEXP HSEXP, SEXP p2SEXP, SEXP Z_indSEXP, SEXP Gammacurr_xSEXP, SEXP W_xSEXP, SEXP Z_starSEXP, SEXP ghSEXP, SEXP omegaCSEXP, SEXP num_pi2SEXP, SEXP alpha_hSEXP, SEXP BCurr_xSEXP, SEXP WB_xSEXP) {
+// validatePSBPDesignCpp
+bool validatePSBPDesignCpp(const arma::mat& W_x);
+RcppExport SEXP _bnpmccr_validatePSBPDesignCpp(SEXP W_xSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< int >::type H(HSEXP);
-    Rcpp::traits::input_parameter< int >::type p2(p2SEXP);
-    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< arma::vec >::type Gammacurr_x(Gammacurr_xSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type W_x(W_xSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type Z_star(Z_starSEXP);
-    Rcpp::traits::input_parameter< arma::vec >::type gh(ghSEXP);
-    Rcpp::traits::input_parameter< double >::type omegaC(omegaCSEXP);
-    Rcpp::traits::input_parameter< arma::ivec >::type num_pi2(num_pi2SEXP);
-    Rcpp::traits::input_parameter< arma::vec >::type alpha_h(alpha_hSEXP);
-    Rcpp::traits::input_parameter< arma::vec >::type BCurr_x(BCurr_xSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type WB_x(WB_xSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateDPParameters(H, p2, Z_ind, Gammacurr_x, W_x, Z_star, gh, omegaC, num_pi2, alpha_h, BCurr_x, WB_x));
+    Rcpp::traits::input_parameter< const arma::mat& >::type W_x(W_xSEXP);
+    rcpp_result_gen = Rcpp::wrap(validatePSBPDesignCpp(W_x));
     return rcpp_result_gen;
 END_RCPP
 }
-// updateZCurr
-arma::mat updateZCurr(const Rcpp::List& RCurr, const IntegerVector& Z_ind, arma::mat ZCurr, const int k, const arma::mat& TL, const arma::mat& TU);
-RcppExport SEXP _bnpmccr_updateZCurr(SEXP RCurrSEXP, SEXP Z_indSEXP, SEXP ZCurrSEXP, SEXP kSEXP, SEXP TLSEXP, SEXP TUSEXP) {
+// speed4Version
+std::string speed4Version();
+RcppExport SEXP _bnpmccr_speed4Version() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Rcpp::List& >::type RCurr(RCurrSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type Z_ind(Z_indSEXP);
-    Rcpp::traits::input_parameter< arma::mat >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< const int >::type k(kSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TL(TLSEXP);
-    Rcpp::traits::input_parameter< const arma::mat& >::type TU(TUSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateZCurr(RCurr, Z_ind, ZCurr, k, TL, TU));
+    rcpp_result_gen = Rcpp::wrap(speed4Version());
     return rcpp_result_gen;
 END_RCPP
 }
-// updateZCurrGamma
-NumericVector updateZCurrGamma(NumericMatrix Y, NumericMatrix WB, NumericMatrix& ZCurr, NumericVector gammaAlpha, int countgamma, int k);
-RcppExport SEXP _bnpmccr_updateZCurrGamma(SEXP YSEXP, SEXP WBSEXP, SEXP ZCurrSEXP, SEXP gammaAlphaSEXP, SEXP countgammaSEXP, SEXP kSEXP) {
+// speed4TimingDetail
+bool speed4TimingDetail(bool native_detail);
+RcppExport SEXP _bnpmccr_speed4TimingDetail(SEXP native_detailSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< bool >::type native_detail(native_detailSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed4TimingDetail(native_detail));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed1BufferVersion
+std::string speed1BufferVersion();
+RcppExport SEXP _bnpmccr_speed1BufferVersion() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed1BufferVersion());
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed1TableFinish
+Rcpp::List speed1TableFinish(SEXP handle);
+RcppExport SEXP _bnpmccr_speed1TableFinish(SEXP handleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed1TableFinish(handle));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed1SamplesCreate
+SEXP speed1SamplesCreate(int niter, IntegerVector widths, IntegerVector kinds, NumericVector fills);
+RcppExport SEXP _bnpmccr_speed1SamplesCreate(SEXP niterSEXP, SEXP widthsSEXP, SEXP kindsSEXP, SEXP fillsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< int >::type niter(niterSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type widths(widthsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type kinds(kindsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type fills(fillsSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed1SamplesCreate(niter, widths, kinds, fills));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed1SamplesFinish
+Rcpp::List speed1SamplesFinish(SEXP handle);
+RcppExport SEXP _bnpmccr_speed1SamplesFinish(SEXP handleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed1SamplesFinish(handle));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed1TimerMode
+void speed1TimerMode(bool fast);
+RcppExport SEXP _bnpmccr_speed1TimerMode(SEXP fastSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< bool >::type fast(fastSEXP);
+    speed1TimerMode(fast);
+    return R_NilValue;
+END_RCPP
+}
+// speed2Version
+std::string speed2Version();
+RcppExport SEXP _bnpmccr_speed2Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed2Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed8Version
+std::string speed8Version();
+RcppExport SEXP _bnpmccr_speed8Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed8Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed5Version
+std::string speed5Version();
+RcppExport SEXP _bnpmccr_speed5Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed5Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed5SelectedCreate
+SEXP speed5SelectedCreate(double max_bytes, SEXP totalW, SEXP W);
+RcppExport SEXP _bnpmccr_speed5SelectedCreate(SEXP max_bytesSEXP, SEXP totalWSEXP, SEXP WSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< double >::type max_bytes(max_bytesSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type totalW(totalWSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type W(WSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed5SelectedCreate(max_bytes, totalW, W));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed5SelectedStats
+List speed5SelectedStats(SEXP token);
+RcppExport SEXP _bnpmccr_speed5SelectedStats(SEXP tokenSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type token(tokenSEXP);
+    rcpp_result_gen = Rcpp::wrap(speed5SelectedStats(token));
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed6Version
+std::string speed6Version();
+RcppExport SEXP _bnpmccr_speed6Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed6Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// speed7Version
+std::string speed7Version();
+RcppExport SEXP _bnpmccr_speed7Version() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(speed7Version());
+    return rcpp_result_gen;
+END_RCPP
+}
+// psbpKnotVersion
+std::string psbpKnotVersion();
+RcppExport SEXP _bnpmccr_psbpKnotVersion() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type WB(WBSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix& >::type ZCurr(ZCurrSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type gammaAlpha(gammaAlphaSEXP);
-    Rcpp::traits::input_parameter< int >::type countgamma(countgammaSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(updateZCurrGamma(Y, WB, ZCurr, gammaAlpha, countgamma, k));
+    rcpp_result_gen = Rcpp::wrap(psbpKnotVersion());
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_bnpmccr_sampleGammaCpp2", (DL_FUNC) &_bnpmccr_sampleGammaCpp2, 18},
-    {"_bnpmccr_updateDiffLike", (DL_FUNC) &_bnpmccr_updateDiffLike, 8},
-    {"_bnpmccr_compute_Rh", (DL_FUNC) &_bnpmccr_compute_Rh, 3},
-    {"_bnpmccr_compute_zeta", (DL_FUNC) &_bnpmccr_compute_zeta, 4},
-    {"_bnpmccr_computeZetaGamma", (DL_FUNC) &_bnpmccr_computeZetaGamma, 4},
-    {"_bnpmccr_computeZetaGamma2", (DL_FUNC) &_bnpmccr_computeZetaGamma2, 4},
-    {"_bnpmccr_computeZetaAndZeta2", (DL_FUNC) &_bnpmccr_computeZetaAndZeta2, 4},
-    {"_bnpmccr_update_Z_star", (DL_FUNC) &_bnpmccr_update_Z_star, 5},
-    {"_bnpmccr_updateZCurr_binom", (DL_FUNC) &_bnpmccr_updateZCurr_binom, 6},
-    {"_bnpmccr_updateZCurrGamma2", (DL_FUNC) &_bnpmccr_updateZCurrGamma2, 6},
-    {"_bnpmccr_updateCoefficients2", (DL_FUNC) &_bnpmccr_updateCoefficients2, 31},
-    {"_bnpmccr_rmvnorm_sample", (DL_FUNC) &_bnpmccr_rmvnorm_sample, 2},
-    {"_bnpmccr_updateDPParameters", (DL_FUNC) &_bnpmccr_updateDPParameters, 12},
-    {"_bnpmccr_updateZCurr", (DL_FUNC) &_bnpmccr_updateZCurr, 6},
-    {"_bnpmccr_updateZCurrGamma", (DL_FUNC) &_bnpmccr_updateZCurrGamma, 6},
+    {"_bnpmccr_marginalKnotVersion", (DL_FUNC) &_bnpmccr_marginalKnotVersion, 0},
+    {"_bnpmccr_gaussianKnotSwapControl", (DL_FUNC) &_bnpmccr_gaussianKnotSwapControl, 4},
+    {"_bnpmccr_gaussianKnotSwapInfo", (DL_FUNC) &_bnpmccr_gaussianKnotSwapInfo, 0},
+    {"_bnpmccr_gaussianKnotBlockControl", (DL_FUNC) &_bnpmccr_gaussianKnotBlockControl, 5},
+    {"_bnpmccr_gaussianKnotBlockInfo", (DL_FUNC) &_bnpmccr_gaussianKnotBlockInfo, 0},
+    {"_bnpmccr_optimization10Version", (DL_FUNC) &_bnpmccr_optimization10Version, 0},
+    {"_bnpmccr_optimization11Version", (DL_FUNC) &_bnpmccr_optimization11Version, 0},
+    {"_bnpmccr_binomialMalaScoreCheck", (DL_FUNC) &_bnpmccr_binomialMalaScoreCheck, 5},
+    {"_bnpmccr_binomialMalaMetricCheck", (DL_FUNC) &_bnpmccr_binomialMalaMetricCheck, 9},
+    {"_bnpmccr_marginalMalaScoreCheck", (DL_FUNC) &_bnpmccr_marginalMalaScoreCheck, 6},
+    {"_bnpmccr_c4NumericsVersion", (DL_FUNC) &_bnpmccr_c4NumericsVersion, 0},
+    {"_bnpmccr_gammaParallelInfo", (DL_FUNC) &_bnpmccr_gammaParallelInfo, 2},
+    {"_bnpmccr_nativeJointTransportVersion", (DL_FUNC) &_bnpmccr_nativeJointTransportVersion, 0},
+    {"_bnpmccr_jointTransportMapTest", (DL_FUNC) &_bnpmccr_jointTransportMapTest, 7},
+    {"_bnpmccr_nativeCorrelationCreate", (DL_FUNC) &_bnpmccr_nativeCorrelationCreate, 0},
+    {"_bnpmccr_nativeCorrelationInfo", (DL_FUNC) &_bnpmccr_nativeCorrelationInfo, 1},
+    {"_bnpmccr_nativeMarginalSwapVersion", (DL_FUNC) &_bnpmccr_nativeMarginalSwapVersion, 0},
+    {"_bnpmccr_nativeMarginalSwapInfo", (DL_FUNC) &_bnpmccr_nativeMarginalSwapInfo, 1},
+    {"_bnpmccr_nativeGaussianBridgeVersion", (DL_FUNC) &_bnpmccr_nativeGaussianBridgeVersion, 0},
+    {"_bnpmccr_nativeGaussianBridgeInfo", (DL_FUNC) &_bnpmccr_nativeGaussianBridgeInfo, 1},
+    {"_bnpmccr_nativeGaussianTemperedVersion", (DL_FUNC) &_bnpmccr_nativeGaussianTemperedVersion, 0},
+    {"_bnpmccr_nativeGaussianTemperedInfo", (DL_FUNC) &_bnpmccr_nativeGaussianTemperedInfo, 1},
+    {"_bnpmccr_nativeGaussianMixtureVersion", (DL_FUNC) &_bnpmccr_nativeGaussianMixtureVersion, 0},
+    {"_bnpmccr_nativeGaussianMixtureInfo", (DL_FUNC) &_bnpmccr_nativeGaussianMixtureInfo, 1},
+    {"_bnpmccr_nativeGammaCreate", (DL_FUNC) &_bnpmccr_nativeGammaCreate, 1},
+    {"_bnpmccr_nativeGammaInfo", (DL_FUNC) &_bnpmccr_nativeGammaInfo, 1},
+    {"_bnpmccr_nativeGammaInterceptExtraVersion", (DL_FUNC) &_bnpmccr_nativeGammaInterceptExtraVersion, 0},
+    {"_bnpmccr_nativeCountGuidedVersion", (DL_FUNC) &_bnpmccr_nativeCountGuidedVersion, 0},
+    {"_bnpmccr_nativeCountsCreate", (DL_FUNC) &_bnpmccr_nativeCountsCreate, 1},
+    {"_bnpmccr_nativeCountsInfo", (DL_FUNC) &_bnpmccr_nativeCountsInfo, 1},
+    {"_bnpmccr_nativeConjugateCreate", (DL_FUNC) &_bnpmccr_nativeConjugateCreate, 1},
+    {"_bnpmccr_nativeConjugateInfo", (DL_FUNC) &_bnpmccr_nativeConjugateInfo, 1},
+    {"_bnpmccr_nativePsbpCreate", (DL_FUNC) &_bnpmccr_nativePsbpCreate, 1},
+    {"_bnpmccr_nativePsbpInfo", (DL_FUNC) &_bnpmccr_nativePsbpInfo, 1},
+    {"_bnpmccr_nativeSamplerVersion", (DL_FUNC) &_bnpmccr_nativeSamplerVersion, 0},
+    {"_bnpmccr_nativeSamplerRun", (DL_FUNC) &_bnpmccr_nativeSamplerRun, 1},
+    {"_bnpmccr_createOptimizationCache", (DL_FUNC) &_bnpmccr_createOptimizationCache, 0},
+    {"_bnpmccr_createCorrelationPreparationCache", (DL_FUNC) &_bnpmccr_createCorrelationPreparationCache, 0},
+    {"_bnpmccr_releaseMarginMoments", (DL_FUNC) &_bnpmccr_releaseMarginMoments, 1},
+    {"_bnpmccr_coefficientMHOptimizationVersion", (DL_FUNC) &_bnpmccr_coefficientMHOptimizationVersion, 0},
+    {"_bnpmccr_opt7TimingStart", (DL_FUNC) &_bnpmccr_opt7TimingStart, 1},
+    {"_bnpmccr_opt7TimingEnter", (DL_FUNC) &_bnpmccr_opt7TimingEnter, 1},
+    {"_bnpmccr_opt7TimingExit", (DL_FUNC) &_bnpmccr_opt7TimingExit, 0},
+    {"_bnpmccr_opt7TimingFinish", (DL_FUNC) &_bnpmccr_opt7TimingFinish, 1},
+    {"_bnpmccr_opt7TimingSnapshot", (DL_FUNC) &_bnpmccr_opt7TimingSnapshot, 0},
+    {"_bnpmccr_optimization8Version", (DL_FUNC) &_bnpmccr_optimization8Version, 0},
+    {"_bnpmccr_optimization9Version", (DL_FUNC) &_bnpmccr_optimization9Version, 0},
+    {"_bnpmccr_createPriorDesignOpt9", (DL_FUNC) &_bnpmccr_createPriorDesignOpt9, 2},
+    {"_bnpmccr_knotLogPriorCpp", (DL_FUNC) &_bnpmccr_knotLogPriorCpp, 3},
+    {"_bnpmccr_validatePSBPDesignCpp", (DL_FUNC) &_bnpmccr_validatePSBPDesignCpp, 1},
+    {"_bnpmccr_speed4Version", (DL_FUNC) &_bnpmccr_speed4Version, 0},
+    {"_bnpmccr_speed4TimingDetail", (DL_FUNC) &_bnpmccr_speed4TimingDetail, 1},
+    {"_bnpmccr_speed1BufferVersion", (DL_FUNC) &_bnpmccr_speed1BufferVersion, 0},
+    {"_bnpmccr_speed1TableFinish", (DL_FUNC) &_bnpmccr_speed1TableFinish, 1},
+    {"_bnpmccr_speed1SamplesCreate", (DL_FUNC) &_bnpmccr_speed1SamplesCreate, 4},
+    {"_bnpmccr_speed1SamplesFinish", (DL_FUNC) &_bnpmccr_speed1SamplesFinish, 1},
+    {"_bnpmccr_speed1TimerMode", (DL_FUNC) &_bnpmccr_speed1TimerMode, 1},
+    {"_bnpmccr_speed2Version", (DL_FUNC) &_bnpmccr_speed2Version, 0},
+    {"_bnpmccr_speed8Version", (DL_FUNC) &_bnpmccr_speed8Version, 0},
+    {"_bnpmccr_speed5Version", (DL_FUNC) &_bnpmccr_speed5Version, 0},
+    {"_bnpmccr_speed5SelectedCreate", (DL_FUNC) &_bnpmccr_speed5SelectedCreate, 3},
+    {"_bnpmccr_speed5SelectedStats", (DL_FUNC) &_bnpmccr_speed5SelectedStats, 1},
+    {"_bnpmccr_speed6Version", (DL_FUNC) &_bnpmccr_speed6Version, 0},
+    {"_bnpmccr_speed7Version", (DL_FUNC) &_bnpmccr_speed7Version, 0},
+    {"_bnpmccr_psbpKnotVersion", (DL_FUNC) &_bnpmccr_psbpKnotVersion, 0},
     {NULL, NULL, 0}
 };
 

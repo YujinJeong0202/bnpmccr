@@ -1,71 +1,19 @@
 // [[Rcpp::depends(RcppArmadillo)]]
+// [[Rcpp::plugins(cpp11)]]
 #include <RcppArmadillo.h>
-#include <limits>
-#include <cmath>
+#include "bnpmccr_psbp_latent.h"
 using namespace Rcpp;
 
-//--------------------------------------------------------------------------
-// rtruncnorm
-//--------------------------------------------------------------------------
-static inline double rtruncnorm(double a, double b, double mean, double sd) {
-  // Z = (X - mean) / sd
-  double alpha = (a - mean) / sd;
-  double beta  = (b - mean) / sd;
-
-  double Phi_alpha, Phi_beta;
-  if (std::isinf(alpha) && alpha < 0) {
-    Phi_alpha = 0.0;
-  } else {
-    Phi_alpha = R::pnorm(alpha, 0.0, 1.0, 1, 0);
-  }
-  if (std::isinf(beta) && beta > 0) {
-    Phi_beta = 1.0;
-  } else {
-    Phi_beta = R::pnorm(beta, 0.0, 1.0, 1, 0);
-  }
-
-  // Uniform(0,1)
-  double u = R::runif(0.0, 1.0);
-  // p = Phi_alpha + u*(Phi_beta-Phi_alpha)
-  double p = Phi_alpha + u * (Phi_beta - Phi_alpha);
-  // original scale
-  double z = R::qnorm(p, 0.0, 1.0, 1, 0);
-  return mean + sd * z;
-}
-
-//--------------------------------------------------------------------------
-// update_Z_star: Z_star
-//--------------------------------------------------------------------------
-
-// [[Rcpp::export]]
+// Only the numerical truncated-normal sampler is changed here. There remain
+// H-1 sticks; the final component has no additional positive stick variable.
+// PSBP knot/prior/empty-risk-set rules in update_dp.cpp are NOT changed.
 NumericMatrix update_Z_star(IntegerVector Z_ind,
                             NumericMatrix WB_x,
                             NumericMatrix Z_star,
                             NumericVector alpha_h,
                             int H) {
-  int n = WB_x.nrow();
-
-  for (int j = 0; j < n; j++) {
-    int i = Z_ind[j] - 1;
-
-    if (i >= 1) {
-      for (int h = 0; h < i; h++) {
-        double mean_val = WB_x(j, h) + alpha_h[h];
-        Z_star(j, h) = rtruncnorm(-std::numeric_limits<double>::infinity(),
-               0.0,
-               mean_val,
-               1.0);
-      }
-    }
-
-    if (i != (H - 1)) {
-      double mean_val = WB_x(j, i) + alpha_h[i];
-      Z_star(j, i) = rtruncnorm(0.0,
-             std::numeric_limits<double>::infinity(),
-             mean_val,
-             1.0);
-    }
-  }
-
-  return Z_star;
+  NumericMatrix result = clone(Z_star);
+  bnpmccr_fill_psbp_latent(Z_ind, WB_x.begin(), WB_x.nrow(), WB_x.ncol(),
+                         alpha_h.begin(), alpha_h.size(), result, H);
+  return result;
 }
