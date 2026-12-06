@@ -1,7 +1,5 @@
-# Helper functions for spline basis construction and simple prior calculations
-
 log_prior <- function(omega, M, num_knots) {
-  num_knots * log(1 - omega) + log(omega) - log(choose(M, num_knots))
+  .bnpmccr_knot_log_prior(omega, M, num_knots)
 }
 
 select_knots <- function(X, M) {
@@ -31,3 +29,4 @@ NaturalCubicBasis <- function(X, knots) {
 
   W
 }
+

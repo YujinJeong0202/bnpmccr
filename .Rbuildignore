@@ -1,3 +1,11 @@
 ^bnpmccr\.Rproj$
 ^\.Rproj\.user$
 ^LICENSE\.md$
+^LICENSE$
+^LICENSE[.]original-MIT$
+^scripts$
+^data/README[.]md$
+^data/data_dictionary[.]csv$
+^package_versions[.]csv$
+^sessionInfo[.]txt$
+^inst/python/__pycache__$

@@ -1,7 +1,7 @@
 Package: bnpmccr
 Title: Bayesian Nonparametric Conditional Copula Regression
-Version: 0.0.0.9000
-Authors@R:
+Version: 0.2.7
+Authors@R: 
     c(
       person("Yujin", "Jeong",
              email = "yujin3257@yonsei.ac.kr",
@@ -12,19 +12,13 @@ Description: Implements Bayesian nonparametric multivariate conditional copula
     provides functions for fitting flexible marginal regressions and
     covariate-dependent Gaussian copula mixtures using Markov chain Monte Carlo.
     It is intended to support the reproducibility of the accompanying manuscript.
-License: MIT + file LICENSE
+License: GPL (>= 2)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.2.3
-LinkingTo: 
-    Rcpp,
-    RcppArmadillo
-Imports: 
-    Rcpp,
-    mvtnorm
-Suggests:
-    haven,
-    dplyr,
-    matrixStats,
-    remotes,
-    devtools
+LinkingTo: Rcpp, RcppArmadillo
+Imports: Rcpp, stats, utils
+Suggests: mvtnorm
+SystemRequirements: C++14, OpenMP (optional), Python 3 with NumPy and
+        SciPy (weight block)
+NeedsCompilation: yes
